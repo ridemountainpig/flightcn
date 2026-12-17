@@ -25,6 +25,7 @@ import {
   type FlightFlowPlayground,
   type FlightNetworkPlayground,
   type FlightRangePlayground,
+  type DayNightTerminatorPlayground,
   type FlightRouteLabelPlayground,
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
@@ -105,6 +106,20 @@ const DEFAULT_FLIGHT_RANGE: FlightRangePlayground = {
   showOrigin: true,
   showLabel: true,
   steps: 128,
+};
+
+/** Playground times on the docs' reference date, every three hours. */
+const DAY_NIGHT_TIME_OPTIONS = Array.from(
+  { length: 8 },
+  (_, index) => `${String(index * 3).padStart(2, "0")}:00 UTC`,
+);
+
+const DEFAULT_DAY_NIGHT: DayNightTerminatorPlayground = {
+  utcHour: 0,
+  opacity: 0.32,
+  twilight: true,
+  showLine: true,
+  showSun: true,
 };
 
 const DEFAULT_AIRCRAFT_TRAIL: AircraftTrailPlayground = {
@@ -1095,6 +1110,62 @@ function FlightRangeDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function DayNightTerminatorDocSection({
+  component,
+}: {
+  component: ComponentDoc;
+}) {
+  const [dayNight, setDayNight] =
+    useState<DayNightTerminatorPlayground>(DEFAULT_DAY_NIGHT);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "day-night-terminator", dayNight }),
+    [dayNight],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      time: {
+        kind: "select",
+        value: DAY_NIGHT_TIME_OPTIONS[dayNight.utcHour / 3],
+        onChange: (value) =>
+          setDayNight((prev) => ({
+            ...prev,
+            utcHour: DAY_NIGHT_TIME_OPTIONS.indexOf(value) * 3,
+          })),
+        options: DAY_NIGHT_TIME_OPTIONS,
+      },
+      opacity: {
+        kind: "number",
+        value: dayNight.opacity,
+        onChange: (value) =>
+          setDayNight((prev) => ({
+            ...prev,
+            opacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.04,
+      },
+      twilight: booleanControl(dayNight.twilight, (value) =>
+        setDayNight((prev) => ({ ...prev, twilight: value })),
+      ),
+      showLine: booleanControl(dayNight.showLine, (value) =>
+        setDayNight((prev) => ({ ...prev, showLine: value })),
+      ),
+      showSun: booleanControl(dayNight.showSun, (value) =>
+        setDayNight((prev) => ({ ...prev, showSun: value })),
+      ),
+    };
+  }, [dayNight]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
 function AircraftTrailDocSection({ component }: { component: ComponentDoc }) {
   const [trail, setTrail] = useState<AircraftTrailPlayground>(
     DEFAULT_AIRCRAFT_TRAIL,
@@ -1309,6 +1380,8 @@ export function ComponentDocSection({
       return <FlightNetworkDocSection component={component} />;
     case "flight-range":
       return <FlightRangeDocSection component={component} />;
+    case "day-night-terminator":
+      return <DayNightTerminatorDocSection component={component} />;
     case "aircraft-trail":
       return <AircraftTrailDocSection component={component} />;
     case "flight-flow":

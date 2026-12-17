@@ -15,6 +15,7 @@ export type ComponentDoc = {
     | "flight-route-label"
     | "flight-network"
     | "flight-range"
+    | "day-night-terminator"
     | "aircraft-trail"
     | "flight-flow"
     | "satellite-orbit"
@@ -31,6 +32,47 @@ export type ComponentDoc = {
     props: readonly PropDoc[];
   }[];
 };
+
+const flightRouteSunEventsConfigProps = [
+  {
+    name: "departure",
+    type: "Date | string | number",
+    defaultValue: "-",
+    description: "Departure time: a Date, ISO string, or Unix milliseconds",
+  },
+  {
+    name: "durationMinutes",
+    type: "number",
+    defaultValue: "estimated from distance",
+    description: "Time in the air, in minutes",
+  },
+  {
+    name: "horizon",
+    type: "number",
+    defaultValue: "-0.833",
+    description:
+      "Sun elevation in degrees that counts as the horizon; about -4 matches cruising altitude",
+  },
+  {
+    name: "showLabel",
+    type: "boolean",
+    defaultValue: "true",
+    description:
+      "Label each marker with the event, time after takeoff, and window side",
+  },
+  {
+    name: "labelClassName",
+    type: "string",
+    defaultValue: "-",
+    description: "Additional CSS classes for the event label",
+  },
+  {
+    name: "onEventsChange",
+    type: "(events: SunEvent[]) => void",
+    defaultValue: "-",
+    description: "Called with the computed sunrise and sunset events",
+  },
+] as const satisfies readonly PropDoc[];
 
 const flightRouteAnimateConfigProps = [
   {
@@ -314,11 +356,21 @@ export const componentDocs: readonly ComponentDoc[] = [
         defaultValue: '"one-way"',
         description: "Trip type",
       },
+      {
+        name: "sunEvents",
+        type: "FlightRouteSunEventsConfig",
+        defaultValue: "-",
+        description: "Mark where the flight sees the sun rise or set",
+      },
     ],
     extra: [
       {
         title: "FlightRouteAnimateConfig",
         props: flightRouteAnimateConfigProps,
+      },
+      {
+        title: "FlightRouteSunEventsConfig",
+        props: flightRouteSunEventsConfigProps,
       },
     ],
   },
@@ -1306,6 +1358,67 @@ export const componentDocs: readonly ComponentDoc[] = [
             description: "Fill opacity for this band",
           },
         ],
+      },
+    ],
+  },
+  {
+    id: "day-night-terminator",
+    name: "DayNightTerminator",
+    description:
+      "Shades the night side of the Earth for any moment, with twilight bands and the subsolar point. Pair it with FlightRoute's sunEvents to show where a flight meets sunrise or sunset.",
+    snippet: `<Map center={[20, 20]} zoom={1.2}>
+  <DayNightTerminator time="2026-12-17T22:00:00Z" />
+</Map>`,
+    mapCenter: [20, 20],
+    mapZoom: 1.2,
+    props: [
+      {
+        name: "time",
+        type: "Date | string | number",
+        defaultValue: "current time",
+        description: "Moment to draw; when omitted the layer follows the clock",
+      },
+      {
+        name: "id",
+        type: "string",
+        defaultValue: "auto-generated",
+        description: "Unique identifier for the terminator map layers",
+      },
+      {
+        name: "color",
+        type: "string",
+        defaultValue: '"#0b1533"',
+        description: "Night shade color",
+      },
+      {
+        name: "opacity",
+        type: "number",
+        defaultValue: "0.32",
+        description: "Opacity of the darkest part of the night",
+      },
+      {
+        name: "twilight",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Shade civil, nautical and astronomical twilight as bands",
+      },
+      {
+        name: "showLine",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Draw the day/night line",
+      },
+      {
+        name: "showSun",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Mark the point where the sun is directly overhead",
+      },
+      {
+        name: "refreshInterval",
+        type: "number",
+        defaultValue: "60000",
+        description: "Refresh interval in ms when time is omitted",
       },
     ],
   },

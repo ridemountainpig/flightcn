@@ -23,6 +23,11 @@ import {
 
 import type { AirportRef } from "./flight-airports";
 import { resolveAirport } from "./flight-airports-utils";
+import {
+  getSubsolarPoint,
+  getTerminatorLine,
+  type SunTime,
+} from "./flight-sun";
 
 type Coordinates = [number, number];
 type RouteGeometry =
@@ -2176,6 +2181,192 @@ function FlightFlow({
   return null;
 }
 
+export type DayNightTerminatorProps = {
+  /**
+   * Moment to draw: a Date, ISO string, or Unix milliseconds. When omitted,
+   * the layer follows the current time and refreshes every `refreshInterval`.
+   */
+  time?: SunTime;
+  /** Optional unique identifier for this layer */
+  id?: string;
+  /** Night shade color (default: "#0b1533") */
+  color?: string;
+  /** Opacity of the darkest part of the night, from 0 to 1 (default: 0.32) */
+  opacity?: number;
+  /**
+   * Shade civil, nautical and astronomical twilight as progressively darker
+   * bands instead of one flat night polygon (default: true).
+   */
+  twilight?: boolean;
+  /** Draw the day/night line itself (default: true) */
+  showLine?: boolean;
+  /** Mark the point where the sun is directly overhead (default: true) */
+  showSun?: boolean;
+  /** Refresh interval in ms when `time` is omitted (default: 60000) */
+  refreshInterval?: number;
+};
+
+/** Twilight steps: sun elevation thresholds in degrees below the horizon. */
+const TWILIGHT_DEPTHS = [0, 6, 12, 18] as const;
+const DEGREE_KM = (Math.PI * EARTH_RADIUS_KM) / 180;
+
+function useCurrentTime(enabled: boolean, interval: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = setInterval(
+      () => setNow(Date.now()),
+      Math.max(1000, interval),
+    );
+    return () => clearInterval(timer);
+  }, [enabled, interval]);
+  return now;
+}
+
+function SunGlyph() {
+  return (
+    <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24">
+      <circle
+        cx="12"
+        cy="12"
+        r="5"
+        fill="#f59e0b"
+        stroke="#fff"
+        strokeWidth="1.5"
+      />
+      {Array.from({ length: 8 }, (_, index) => {
+        const angle = (index * Math.PI) / 4;
+        return (
+          <line
+            key={index}
+            x1={12 + Math.cos(angle) * 7.6}
+            y1={12 + Math.sin(angle) * 7.6}
+            x2={12 + Math.cos(angle) * 10.4}
+            y2={12 + Math.sin(angle) * 10.4}
+            stroke="#f59e0b"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+/**
+ * Shades the night side of the Earth for a given moment. Render it before
+ * routes so it sits underneath them.
+ */
+function DayNightTerminator({
+  time,
+  id: propId,
+  color = "#0b1533",
+  opacity = 0.32,
+  twilight = true,
+  showLine = true,
+  showSun = true,
+  refreshInterval = 60_000,
+}: DayNightTerminatorProps) {
+  const autoId = useId();
+  const id = propId ?? autoId;
+  const sourceId = `day-night-source-${id}`;
+  const fillLayerId = `day-night-fill-${id}`;
+  const lineLayerId = `day-night-line-${id}`;
+  const now = useCurrentTime(time === undefined, refreshInterval);
+
+  let timestamp = now;
+  if (time !== undefined) {
+    timestamp =
+      time instanceof Date ? time.getTime() : new Date(time).getTime();
+  }
+  const validTime = !Number.isNaN(timestamp);
+  if (!validTime) console.warn(`DayNightTerminator: invalid time "${time}"`);
+
+  const subsolar = useMemo(
+    () => (validTime ? getSubsolarPoint(timestamp) : null),
+    [timestamp, validTime],
+  );
+
+  const data = useMemo<GeoJsonCollection>(() => {
+    if (!subsolar) return EMPTY_COLLECTION;
+    const terminator = getTerminatorLine(timestamp);
+    const nightRing = closeRing([
+      ...terminator.coordinates,
+      [180, terminator.nightPole],
+      [-180, terminator.nightPole],
+    ]);
+    const depths = twilight ? TWILIGHT_DEPTHS : ([0] as const);
+    // Stacked bands compound, so each one takes a share that adds up to
+    // `opacity` where all of them overlap.
+    const bandOpacity = 1 - Math.pow(1 - clamp(opacity), 1 / depths.length);
+    const antisolar: Coordinates = [
+      normalizeLongitude(subsolar.longitude + 180),
+      -subsolar.latitude,
+    ];
+
+    const features: GeoJsonFeature[] = depths.map((depth) => ({
+      type: "Feature",
+      properties: { kind: "night", depth, opacity: bandOpacity },
+      geometry:
+        depth === 0
+          ? { type: "Polygon", coordinates: [nightRing] }
+          : {
+              type: "MultiPolygon",
+              coordinates: geodesicCircleGeometry(
+                antisolar,
+                (90 - depth) * DEGREE_KM,
+                180,
+              ).polygons,
+            },
+    }));
+    features.push({
+      type: "Feature",
+      properties: { kind: "line" },
+      geometry: { type: "LineString", coordinates: terminator.coordinates },
+    });
+    return { type: "FeatureCollection", features };
+  }, [opacity, subsolar, timestamp, twilight]);
+
+  const layers = useMemo<OverlayLayer[]>(
+    () => [
+      {
+        id: fillLayerId,
+        source: sourceId,
+        type: "fill",
+        filter: ["==", ["get", "kind"], "night"],
+        paint: {
+          "fill-color": color,
+          "fill-opacity": ["get", "opacity"],
+          "fill-antialias": false,
+        },
+      },
+      {
+        id: lineLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "line"],
+        layout: { visibility: showLine ? "visible" : "none" },
+        paint: {
+          "line-color": colorWithAlpha(color, 0.45),
+          "line-width": 1,
+          "line-dasharray": [3, 2],
+        },
+      },
+    ],
+    [color, fillLayerId, lineLayerId, showLine, sourceId],
+  );
+  useGeoJsonOverlay(sourceId, data, layers);
+
+  if (!showSun || !subsolar) return null;
+  return (
+    <MapMarker longitude={subsolar.longitude} latitude={subsolar.latitude}>
+      <MarkerContent className="cursor-default">
+        <SunGlyph />
+      </MarkerContent>
+    </MapMarker>
+  );
+}
+
 export {
   FlightTracker,
   FlightRouteLabel,
@@ -2183,4 +2374,5 @@ export {
   FlightRange,
   AircraftTrail,
   FlightFlow,
+  DayNightTerminator,
 };
