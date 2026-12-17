@@ -776,7 +776,8 @@ const FLIGHT = {
 };
 
 function formatElapsed(minutes: number) {
-  return \`\${Math.floor(minutes / 60)}h \${String(Math.round(minutes % 60)).padStart(2, "0")}m\`;
+  const total = Math.round(minutes);
+  return \`\${Math.floor(total / 60)}h \${String(total % 60).padStart(2, "0")}m\`;
 }
 
 export function DayNightFlightMap() {
@@ -821,6 +822,7 @@ export function DayNightFlightMap() {
         </div>
         <input
           type="range"
+          aria-label="Flight progress"
           min={0}
           max={1000}
           value={Math.round(progress * 1000)}

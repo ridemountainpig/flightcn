@@ -179,12 +179,56 @@ function bearingBetween(a: Coordinates, b: Coordinates) {
   return wrapDegrees(Math.atan2(y, x) / DEG);
 }
 
-function interpolatePath(path: readonly Coordinates[], progress: number) {
-  const scaled = Math.max(0, Math.min(1, progress)) * (path.length - 1);
-  const index = Math.min(Math.floor(scaled), path.length - 2);
-  const fraction = scaled - index;
+function haversineKm(a: Coordinates, b: Coordinates) {
+  const deltaLatitude = (b[1] - a[1]) * DEG;
+  const deltaLongitude = (b[0] - a[0]) * DEG;
+  const h =
+    Math.sin(deltaLatitude / 2) ** 2 +
+    Math.cos(a[1] * DEG) *
+      Math.cos(b[1] * DEG) *
+      Math.sin(deltaLongitude / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+function cumulativeLengths(path: readonly Coordinates[]) {
+  const lengths = [0];
+  for (let index = 1; index < path.length; index += 1) {
+    lengths.push(
+      lengths[index - 1] + haversineKm(path[index - 1], path[index]),
+    );
+  }
+  return lengths;
+}
+
+/**
+ * Position at a fraction of the path's length, measured by distance (like
+ * the animated aircraft) so uneven or duplicate seam points don't skew it.
+ */
+function interpolatePath(
+  path: readonly Coordinates[],
+  lengths: readonly number[],
+  progress: number,
+) {
+  const total = lengths[lengths.length - 1];
+  const target = Math.max(0, Math.min(1, progress)) * total;
+  let index = 0;
+  if (total > 0) {
+    // First segment whose end reaches the target and has positive length.
+    let low = 1;
+    let high = path.length - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (lengths[middle] < target) low = middle + 1;
+      else high = middle;
+    }
+    index = low - 1;
+  } else {
+    index = Math.min(Math.floor(progress * (path.length - 1)), path.length - 2);
+  }
   const start = path[index];
   const end = path[index + 1];
+  const span = lengths[index + 1] - lengths[index];
+  const fraction = span > 0 ? (target - lengths[index]) / span : 0;
   return {
     coordinates: [
       start[0] + (end[0] - start[0]) * fraction,
@@ -211,12 +255,15 @@ export function getFlightSunEvents(
   if (path.length < 2 || !(durationMinutes > 0)) return [];
   const start = toTimestamp(departure);
   const durationMs = durationMinutes * 60_000;
+  const lengths = cumulativeLengths(path);
 
   const relativeElevation = (progress: number) => {
     const time = start + progress * durationMs;
     return (
-      getSunElevation(interpolatePath(path, progress).coordinates, time) -
-      horizon
+      getSunElevation(
+        interpolatePath(path, lengths, progress).coordinates,
+        time,
+      ) - horizon
     );
   };
 
@@ -246,7 +293,11 @@ export function getFlightSunEvents(
       }
       const eventProgress = (low + high) / 2;
       const time = start + eventProgress * durationMs;
-      const { coordinates, heading } = interpolatePath(path, eventProgress);
+      const { coordinates, heading } = interpolatePath(
+        path,
+        lengths,
+        eventProgress,
+      );
       const relativeAzimuth = wrapDegrees(
         getSunAzimuth(coordinates, time) - heading,
       );

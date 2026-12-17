@@ -53,9 +53,8 @@ const FLIGHTS: readonly DemoFlight[] = [
 const FIT_PADDING = { top: 64, bottom: 120, left: 48, right: 48 };
 
 function formatElapsed(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const rest = Math.round(minutes % 60);
-  return `${hours}h ${String(rest).padStart(2, "0")}m`;
+  const total = Math.round(minutes);
+  return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
 }
 
 function formatUtc(timestamp: number) {

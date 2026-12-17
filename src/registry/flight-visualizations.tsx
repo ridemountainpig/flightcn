@@ -2214,11 +2214,16 @@ function useCurrentTime(enabled: boolean, interval: number) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!enabled) return;
+    // Catch up at once when live mode starts after a controlled `time`.
+    const catchUp = setTimeout(() => setNow(Date.now()), 0);
     const timer = setInterval(
       () => setNow(Date.now()),
       Math.max(1000, interval),
     );
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(catchUp);
+      clearInterval(timer);
+    };
   }, [enabled, interval]);
   return now;
 }
