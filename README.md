@@ -50,7 +50,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Built-in airport registry with `code`, `name`, `city`, `country`, `latitude`, and `longitude`
 - 12 prebuilt blocks — dashboards, route pickers, traffic flows, and orbit trackers — installable with one shadcn command
 - Interactive [playground](https://flightcn.yencheng.dev/playground) for composing visualizations and copying the generated React code
-- Step-by-step [recipes](https://flightcn.yencheng.dev/recipes) — live flight tracker, airline route map, and flight history map, each with a demo and full code
+- Step-by-step [recipes](https://flightcn.yencheng.dev/recipes) — live flight tracker, airline route map, flight history map, day and night flight map, jet stream, window seat guide, ETOPS diversion map and flight time zones, each with a demo and full code
 - A free [flight passport](https://flightcn.yencheng.dev/passport) — paste your flights to get a lifetime map, travel stats, and a year in review you can share
 
 ## Install
@@ -215,6 +215,11 @@ Step-by-step guides for the things people actually build with flightcn — each 
 - [How to build a live flight tracker in React](https://flightcn.yencheng.dev/recipes/live-flight-tracker) — a controlled `FlightTracker` fed by any flight data API, with an OpenSky adapter example
 - [How to build an airline route map in React](https://flightcn.yencheng.dev/recipes/airline-route-map) — a weighted hub-and-spoke network with `FlightNetwork` and click-to-inspect selection
 - [How to visualize your flight history in React](https://flightcn.yencheng.dev/recipes/flight-history-map) — draw a year of flights with `FlightRoutes` and compute flights, airports, countries, and distance from the same log
+- [How to show day, night and in-flight sunrise on a flight map](https://flightcn.yencheng.dev/recipes/day-night-flight-map) — shade the night side with `DayNightTerminator` and mark where a red-eye sees the sun rise or set with `FlightRoute`'s `sunEvents`
+- [How to show the jet stream and tailwinds on a flight map](https://flightcn.yencheng.dev/recipes/jet-stream-flight-map) — live 250 hPa winds with `JetStreamLayer`, plus outbound and return tailwind or headwind and the time difference from `windsAloft`
+- [How to build a window seat guide](https://flightcn.yencheng.dev/recipes/window-seat-guide) — `WindowViewGuide` marks sunrise, sunset, landmarks and aurora per window side and recommends seat A or K
+- [How to draw ETOPS diversion areas](https://flightcn.yencheng.dev/recipes/etops-diversion-map) — `EtopsLayer` draws ETOPS 60 to 330-minute circles around alternates and flags the stretches of a route beyond the limit
+- [How to show local arrival time and jet lag tips](https://flightcn.yencheng.dev/recipes/flight-time-zones) — `FlightTimeZoneStrip` shows local departure and arrival times, time zones and the date line along the route, and jet lag tips
 
 ## Playground
 

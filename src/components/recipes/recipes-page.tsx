@@ -26,8 +26,10 @@ export function RecipesPage() {
           <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
             Complete walkthroughs for the things people actually build with
             flightcn — a live tracker, an airline network, a personal flight
-            map. Each recipe ships a working demo, the data format, and the full
-            component to copy.
+            map, day and night along a red-eye, jet-stream tailwinds, the best
+            window seat, ETOPS diversion areas and local arrival times. Each
+            recipe ships a working demo, the data format, and the full component
+            to copy.
           </p>
           <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
             <span>Want ready-made UI instead?</span>

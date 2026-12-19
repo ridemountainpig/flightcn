@@ -750,7 +750,7 @@ const time = departure + progress * durationMinutes * 60_000;
       },
       {
         title: "Use the events in your own UI",
-        body: "onEventsChange hands you the computed events, so you can list them beside the map or mark them on a timeline. Outside React, getRouteSunEvents returns the same data for any two airports, which is handy for a seat-picker hint or a server-rendered itinerary.",
+        body: 'onEventsChange hands you the computed events, so you can list them beside the map or mark them on a timeline. Outside the map, getRouteSunEvents returns the same data for any two airports, which is handy for a seat-picker hint or an itinerary card. It comes from the flight module, which is marked "use client", so call it from a Client Component. To compute events on the server, pass your own great-circle path to getFlightSunEvents from flight-sun, which has no "use client".',
         code: `import { getRouteSunEvents } from "@/components/ui/flight";
 
 const events = getRouteSunEvents("LHR", "SIN", {
