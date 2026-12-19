@@ -313,6 +313,16 @@ export function getRouteTimeZoneCrossings(
   const points = sampleRoute(fromCoordinates, toCoordinates, ROUTE_SAMPLES);
   const crossings: TimeZoneCrossing[] = [];
 
+  const offsetAt = (progress: number) =>
+    getNauticalOffsetHours(
+      interpolateGreatCircle(
+        fromCoordinates,
+        toCoordinates,
+        progress,
+        angle,
+      )[0],
+    );
+
   const push = (
     kind: TimeZoneCrossing["kind"],
     progress: number,
@@ -353,18 +363,26 @@ export function getRouteTimeZoneCrossings(
     const startProgress = (index - 1) / ROUTE_SAMPLES;
     const step = 1 / ROUTE_SAMPLES;
 
-    // Nautical zone boundaries sit at 7.5° + 15°k; 180° is the date line.
-    const low = Math.min(p[0], q[0]);
-    const high = Math.max(p[0], q[0]);
-    for (
-      let boundary = Math.ceil((low - 7.5) / 15) * 15 + 7.5;
-      boundary <= high;
-      boundary += 15
-    ) {
-      if (q[0] === p[0]) continue;
-      const t = (boundary - p[0]) / (q[0] - p[0]);
-      if (t <= 0 || t > 1) continue;
-      push("zone", startProgress + t * step);
+    // Nautical zones: wherever the offset differs between the ends of a
+    // segment, bisect along the great circle to the exact change. This also
+    // finds the single jump at a pole, where longitude sweeps 180° at once.
+    // The ±12 swap at 180° belongs to the date line, handled below.
+    let segmentStart = startProgress;
+    const segmentEnd = startProgress + step;
+    let offset = offsetAt(segmentStart);
+    const endOffset = offsetAt(segmentEnd);
+    while (offset !== endOffset) {
+      let low = segmentStart;
+      let high = segmentEnd;
+      for (let iteration = 0; iteration < 40; iteration++) {
+        const middle = (low + high) / 2;
+        if (offsetAt(middle) === offset) low = middle;
+        else high = middle;
+      }
+      const next = offsetAt(high);
+      if (Math.abs(next - offset) !== 24) push("zone", high);
+      offset = next;
+      segmentStart = high;
     }
 
     // Date line: test the unwrapped line at each world copy the segment spans.
