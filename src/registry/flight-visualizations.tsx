@@ -1817,6 +1817,8 @@ function EtopsLayer({
       map.off("mousemove", hitLayerId, onMove);
       map.off("mouseleave", hitLayerId, onLeave);
       map.getCanvas().style.cursor = "";
+      // Fall back to the pinned progress once hovering can no longer end.
+      setHoverProgress(null);
     };
   }, [hasRoute, hitLayerId, interactive, isLoaded, map]);
 

@@ -776,6 +776,7 @@ const ROUTE = { from: "TPE", to: "SFO" };
 
 export function EtopsDiversionMap() {
   const [etopsMinutes, setEtopsMinutes] = useState(120);
+  const [progress, setProgress] = useState(0.5);
   const [analysis, setAnalysis] = useState<EtopsRouteAnalysis | null>(null);
 
   return (
@@ -786,6 +787,7 @@ export function EtopsDiversionMap() {
           to={ROUTE.to}
           etopsMinutes={etopsMinutes}
           circles="route"
+          progress={progress}
           onAnalysisChange={setAnalysis}
         />
         <FlightAirport code={ROUTE.from} />
@@ -807,13 +809,25 @@ export function EtopsDiversionMap() {
           </button>
         ))}
       </div>
-      {analysis && (
-        <p className="absolute bottom-4 left-4 rounded-lg border bg-white/95 px-3 py-2 font-mono text-xs shadow-sm">
-          {analysis.compliant
-            ? \`Within ETOPS \${etopsMinutes} all the way\`
-            : \`\${Math.round(analysis.outsideShare * 100)}% of the route is beyond \${etopsMinutes} min\`}
-        </p>
-      )}
+      <div className="absolute bottom-4 left-4 w-[320px] rounded-lg border bg-white/95 px-3 py-2 font-mono text-xs shadow-sm">
+        {analysis && (
+          <p>
+            {analysis.compliant
+              ? \`Within ETOPS \${etopsMinutes} all the way\`
+              : \`\${Math.round(analysis.outsideShare * 100)}% of the route is beyond \${etopsMinutes} min\`}
+          </p>
+        )}
+        <input
+          type="range"
+          aria-label="Point along the route"
+          min={0}
+          max={1}
+          step={0.001}
+          value={progress}
+          onChange={(event) => setProgress(Number(event.target.value))}
+          className="mt-2 w-full"
+        />
+      </div>
     </div>
   );
 }`,
