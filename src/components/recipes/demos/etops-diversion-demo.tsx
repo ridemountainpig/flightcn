@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { Map } from "@/components/ui/map";
 import {
@@ -22,8 +22,26 @@ const ROUTES = [
   { label: "JNB → PER", from: "JNB", to: "PER" },
 ] as const;
 
-/** Bottom padding clears the readout panel, top clears the chips. */
+/** Bottom padding clears the readout panel, top clears the controls. */
 const FIT_PADDING = { top: 96, bottom: 150, left: 48, right: 48 };
+const FIT_PADDING_COMPACT = { top: 76, bottom: 130, left: 20, right: 20 };
+
+const COMPACT_QUERY = "(max-width: 639px)";
+
+function subscribeCompact(onChange: () => void) {
+  const query = window.matchMedia(COMPACT_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/** True below Tailwind's `sm` breakpoint. */
+function useCompact() {
+  return useSyncExternalStore(
+    subscribeCompact,
+    () => window.matchMedia(COMPACT_QUERY).matches,
+    () => false,
+  );
+}
 
 function formatMinutes(minutes: number) {
   const total = Math.round(minutes);
@@ -48,7 +66,7 @@ function Chip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-full border px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase shadow-sm backdrop-blur transition-colors",
+        "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-medium tracking-[0.06em] uppercase shadow-sm backdrop-blur transition-colors sm:px-2.5 sm:py-1 sm:text-[10px] sm:tracking-[0.08em]",
         active
           ? "border-slate-950 bg-slate-950 text-white"
           : "border-black/10 bg-white/95 text-slate-700 hover:bg-white",
@@ -71,11 +89,12 @@ export function EtopsDiversionDemo({ className }: { className?: string }) {
     [route],
   );
   const pinned = analysis ? getEtopsSampleAt(analysis, progress) : null;
+  const compact = useCompact();
 
   return (
     <div
       className={cn(
-        "relative h-80 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]",
+        "relative h-[420px] min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] lg:h-[480px]",
         className,
       )}
     >
@@ -86,7 +105,11 @@ export function EtopsDiversionDemo({ className }: { className?: string }) {
         styles={mapStyles}
         renderWorldCopies
       >
-        <FitRoutes routes={fitRoutes} padding={FIT_PADDING} maxZoom={3} />
+        <FitRoutes
+          routes={fitRoutes}
+          padding={compact ? FIT_PADDING_COMPACT : FIT_PADDING}
+          maxZoom={3}
+        />
         <EtopsLayer
           from={route.from}
           to={route.to}
@@ -99,8 +122,8 @@ export function EtopsDiversionDemo({ className }: { className?: string }) {
         <FlightAirport code={route.to} />
       </Map>
 
-      <div className="absolute top-3 right-3 left-3 flex flex-col gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="absolute top-2 right-2 left-2 flex flex-col items-start gap-1.5 sm:top-3 sm:right-3 sm:left-3">
+        <div className="scrollbar-none flex max-w-full gap-1 overflow-x-auto sm:flex-wrap sm:gap-1.5">
           {ROUTES.map((item, index) => (
             <Chip
               key={item.label}
@@ -111,21 +134,35 @@ export function EtopsDiversionDemo({ className }: { className?: string }) {
             </Chip>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div
+          role="group"
+          aria-label="ETOPS level"
+          className="flex items-center rounded-full border border-black/10 bg-white/95 p-0.5 font-mono text-[9px] font-medium uppercase shadow-sm backdrop-blur sm:text-[10px]"
+        >
+          <span className="pr-1 pl-2 tracking-[0.08em] text-slate-500">
+            ETOPS
+          </span>
           {ETOPS_LEVELS.map((level) => (
-            <Chip
+            <button
               key={level}
-              active={level === etopsMinutes}
+              type="button"
+              aria-pressed={level === etopsMinutes}
               onClick={() => setEtopsMinutes(level)}
+              className={cn(
+                "rounded-full px-2 py-0.5 transition-colors sm:px-2.5 sm:py-1",
+                level === etopsMinutes
+                  ? "bg-slate-950 text-white"
+                  : "text-slate-700 hover:bg-slate-100",
+              )}
             >
-              ETOPS {level}
-            </Chip>
+              {level}
+            </button>
           ))}
         </div>
       </div>
 
-      <div className="absolute right-3 bottom-3 left-3 rounded-xl border border-black/10 bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur sm:right-auto sm:bottom-4 sm:left-4 sm:w-[380px]">
-        <div className="flex items-center justify-between gap-3 font-mono text-[11px] text-slate-700">
+      <div className="absolute right-2 bottom-2 left-2 rounded-xl border border-black/10 bg-white/95 px-2.5 py-2 shadow-sm backdrop-blur sm:right-auto sm:bottom-4 sm:left-4 sm:w-[380px] sm:px-3 sm:py-2.5">
+        <div className="flex items-center justify-between gap-3 font-mono text-[10px] text-slate-700 sm:text-[11px]">
           <span>
             {analysis?.compliant ? (
               <span className="font-semibold text-slate-950">
@@ -156,7 +193,7 @@ export function EtopsDiversionDemo({ className }: { className?: string }) {
           onChange={(event) => setProgress(Number(event.target.value) / 1000)}
           className="mt-2 w-full accent-slate-950"
         />
-        <p className="mt-1 truncate text-[11px] text-slate-500">
+        <p className="mt-1 text-[11px] leading-snug text-slate-500 sm:truncate">
           {pinned?.nearest
             ? `${Math.round(pinned.distanceFromOriginKm).toLocaleString("en-US")} km from ${route.from}: nearest alternate ${pinned.nearest.name}, ${formatMinutes(pinned.diversionMinutes)} on one engine`
             : "Hover the route or drag the slider."}
