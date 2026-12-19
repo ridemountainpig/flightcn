@@ -39,6 +39,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Controlled live-flight tracking with completed and remaining route segments
 - Weighted flight networks, geodesic range bands, and route annotations
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
+- Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
 - Optional airport labels, hover states, and route animation
@@ -66,6 +67,7 @@ Installed files:
 - `components/ui/flight-airports.ts`
 - `components/ui/flight-airports-utils.ts`
 - `components/ui/flight-visualizations.tsx`
+- `components/ui/flight-sun.ts`
 
 ### Satellite
 
@@ -133,6 +135,10 @@ Render a weighted airport network with scalable routes and nodes plus connected-
 ### `FlightRange`
 
 Draw one or more true geodesic distance bands from an airport or coordinate. Use a globe projection for long ranges when geographic shape matters; Mercator intentionally distorts high-latitude circles.
+
+### `DayNightTerminator`
+
+Shade the night side of the Earth for any moment, with civil, nautical and astronomical twilight bands and the subsolar point. Pair it with `FlightRoute`'s `sunEvents={{ departure, durationMinutes }}` to mark where a flight sees the sun rise or set, with the time after takeoff and which side of the aircraft to look out of. `getRouteSunEvents` returns the same data outside React.
 
 ### `AircraftTrail`
 

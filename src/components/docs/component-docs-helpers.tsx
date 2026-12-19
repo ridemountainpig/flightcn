@@ -1,5 +1,6 @@
 import {
   AircraftTrail,
+  DayNightTerminator,
   FlightAirport,
   FlightFlow,
   FlightMultiRoute,
@@ -80,6 +81,24 @@ export type FlightRangePlayground = {
   showLabel: boolean;
   steps: number;
 };
+
+export type DayNightTerminatorPlayground = {
+  /** Hour of the day in UTC on the docs' reference date */
+  utcHour: number;
+  opacity: number;
+  twilight: boolean;
+  showLine: boolean;
+  showSun: boolean;
+};
+
+/** Reference date for the docs playground: near the December solstice. */
+export const DAY_NIGHT_DOCS_DATE = "2026-12-17";
+
+export function dayNightDocsTime(utcHour: number) {
+  const hours = Math.floor(utcHour);
+  const minutes = Math.round((utcHour - hours) * 60);
+  return `${DAY_NIGHT_DOCS_DATE}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00Z`;
+}
 
 export type AircraftTrailPlayground = {
   color: string;
@@ -193,6 +212,7 @@ export type ComponentPreviewArgs =
   | { id: "flight-route-label"; routeLabel: FlightRouteLabelPlayground }
   | { id: "flight-network"; network: FlightNetworkPlayground }
   | { id: "flight-range"; range: FlightRangePlayground }
+  | { id: "day-night-terminator"; dayNight: DayNightTerminatorPlayground }
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
   | { id: "satellite-orbit"; satellite: SatelliteOrbitPlayground }
@@ -354,6 +374,16 @@ export function renderComponentPreview(
           showOrigin={args.range.showOrigin}
           showLabel={args.range.showLabel}
           steps={args.range.steps}
+        />
+      );
+    case "day-night-terminator":
+      return (
+        <DayNightTerminator
+          time={dayNightDocsTime(args.dayNight.utcHour)}
+          opacity={args.dayNight.opacity}
+          twilight={args.dayNight.twilight}
+          showLine={args.dayNight.showLine}
+          showSun={args.dayNight.showSun}
         />
       );
     case "aircraft-trail":
@@ -617,6 +647,22 @@ ${aircraftProps}
     showOrigin={${range.showOrigin}}
     showLabel={${range.showLabel}}
     steps={${range.steps}}
+  />
+</Map>`,
+      );
+    }
+    case "day-night-terminator": {
+      const { dayNight } = args;
+      return withSnippetImports(
+        ["DayNightTerminator"],
+        "@/components/ui/flight",
+        `<Map center={[20, 20]} zoom={1.2}>
+  <DayNightTerminator
+    time="${dayNightDocsTime(dayNight.utcHour)}"
+    opacity={${dayNight.opacity}}
+    twilight={${dayNight.twilight}}
+    showLine={${dayNight.showLine}}
+    showSun={${dayNight.showSun}}
   />
 </Map>`,
       );

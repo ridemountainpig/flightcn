@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { LiveFlightTrackerDemo } from "@/components/recipes/demos/live-flight-tracker-demo";
 import { AirlineRouteMapDemo } from "@/components/recipes/demos/airline-route-map-demo";
 import { FlightHistoryMapDemo } from "@/components/recipes/demos/flight-history-map-demo";
+import { DayNightFlightDemo } from "@/components/recipes/demos/day-night-flight-demo";
 
 export type RecipeStep = {
   title: string;
@@ -667,6 +668,178 @@ export function FlightHistoryMap() {
             </p>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "day-night-flight-map",
+    title: "Show Day, Night and In-Flight Sunrise on a React Flight Map",
+    navTitle: "Day & Night Flight Map",
+    description:
+      "Shade the night side of the world with DayNightTerminator and mark where a red-eye flight sees the sun rise or set — with the time after takeoff and which window to look out of.",
+    intro:
+      "Long-haul and overnight flights cross the day/night line, often more than once. DayNightTerminator shades the night side of the Earth for any moment, and FlightRoute's sunEvents option takes a departure time and a duration and marks every sunrise and sunset along the route. Move the map's clock with the flight and the aircraft meets the line exactly at the marker.",
+    keywords: [
+      "day night terminator react",
+      "day night map maplibre",
+      "sunrise on flight",
+      "red-eye flight sunrise map",
+      "which side of the plane sunrise",
+    ],
+    components: [
+      { name: "DayNightTerminator", href: "/docs/flight#day-night-terminator" },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: DayNightFlightDemo,
+    demoNote:
+      "The night shade follows the clock of the flight: scrub the timeline and the aircraft crosses the line at each sunrise and sunset marker. Schedules are illustrative.",
+    steps: [
+      {
+        title: "Shade the night side",
+        body: "DayNightTerminator computes where the sun is overhead at a given moment and fills the hemisphere facing away from it. Civil, nautical and astronomical twilight are drawn as progressively darker bands, so the edge reads as dusk rather than a hard line.\n\nRender it before your routes so it sits underneath them. Leave time out and it follows the current time, refreshing every minute.",
+        code: `import { Map } from "@/components/ui/map";
+import { DayNightTerminator } from "@/components/ui/flight";
+
+export function WorldNow() {
+  return (
+    <Map center={[150, 25]} zoom={1.4} renderWorldCopies>
+      {/* No time prop: tracks the current time */}
+      <DayNightTerminator />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Mark sunrise and sunset on a route",
+        body: "Give FlightRoute a sunEvents option with the departure time and the time in the air. It samples the great circle as the aircraft would fly it, finds each moment the sun crosses the horizon, and drops a marker there with the time after takeoff and the side of the aircraft the sun is on.\n\nLeave durationMinutes out and it uses the same distance-based estimate as the route tooltip. By default the horizon is the standard sunrise definition (-0.833°); pass horizon: -4 to match what passengers see from cruising altitude, a few minutes earlier.",
+        code: `<FlightRoute
+  from="TPE"
+  to="LAX"
+  showAirports
+  showLabel
+  sunEvents={{
+    departure: "2026-12-17T15:40:00Z", // 23:40 in Taipei
+    durationMinutes: 690,
+  }}
+/>`,
+      },
+      {
+        title: "Move the clock with the flight",
+        body: "Drive the terminator's time and the route's animation progress from the same value. Because both use the same sun model, the aircraft crosses the night edge right where the sunrise marker sits.",
+        code: `const departure = new Date("2026-12-17T15:40:00Z").getTime();
+const durationMinutes = 690;
+const [progress, setProgress] = useState(0.35);
+const time = departure + progress * durationMinutes * 60_000;
+
+<Map center={[180, 30]} zoom={1.5} renderWorldCopies>
+  <DayNightTerminator time={time} />
+  <FlightRoute
+    from="TPE"
+    to="LAX"
+    animate={{ progress }}
+    sunEvents={{ departure, durationMinutes }}
+  />
+</Map>`,
+      },
+      {
+        title: "Use the events in your own UI",
+        body: "onEventsChange hands you the computed events, so you can list them beside the map or mark them on a timeline. Outside React, getRouteSunEvents returns the same data for any two airports, which is handy for a seat-picker hint or a server-rendered itinerary.",
+        code: `import { getRouteSunEvents } from "@/components/ui/flight";
+
+const events = getRouteSunEvents("LHR", "SIN", {
+  departure: "2026-12-17T21:10:00Z",
+  durationMinutes: 770,
+});
+// [{ type: "sunrise", minutesAfterDeparture: 351, side: "left",
+//    coordinates: [64.1, 40.5], progress: 0.46, time: Date }]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useEffect, useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  DayNightTerminator,
+  FlightRoute,
+  type SunEvent,
+} from "@/components/ui/flight";
+
+const FLIGHT = {
+  from: "TPE",
+  to: "LAX",
+  departure: "2026-12-17T15:40:00Z",
+  durationMinutes: 690,
+};
+
+function formatElapsed(minutes: number) {
+  const total = Math.round(minutes);
+  return \`\${Math.floor(total / 60)}h \${String(total % 60).padStart(2, "0")}m\`;
+}
+
+export function DayNightFlightMap() {
+  const [progress, setProgress] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [events, setEvents] = useState<SunEvent[]>([]);
+
+  const departure = new Date(FLIGHT.departure).getTime();
+  const elapsed = progress * FLIGHT.durationMinutes;
+  const time = departure + elapsed * 60_000;
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(
+      () => setProgress((value) => (value >= 1 ? 0 : Math.min(1, value + 0.004))),
+      60,
+    );
+    return () => clearInterval(timer);
+  }, [playing]);
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map center={[180, 30]} zoom={1.5} renderWorldCopies>
+        <DayNightTerminator time={time} />
+        <FlightRoute
+          from={FLIGHT.from}
+          to={FLIGHT.to}
+          showAirports
+          showLabel
+          animate={{ progress }}
+          sunEvents={{
+            departure: FLIGHT.departure,
+            durationMinutes: FLIGHT.durationMinutes,
+            onEventsChange: setEvents,
+          }}
+        />
+      </Map>
+      <div className="absolute bottom-4 left-4 w-[360px] rounded-xl border bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur">
+        <div className="flex justify-between font-mono text-xs">
+          <span>{formatElapsed(elapsed)} after takeoff</span>
+          <span>{new Date(time).toISOString().slice(11, 16)} UTC</span>
+        </div>
+        <input
+          type="range"
+          aria-label="Flight progress"
+          min={0}
+          max={1000}
+          value={Math.round(progress * 1000)}
+          onChange={(event) => {
+            setPlaying(false);
+            setProgress(Number(event.target.value) / 1000);
+          }}
+          className="mt-2 w-full"
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          {events
+            .map(
+              (event) =>
+                \`\${event.type === "sunrise" ? "Sunrise" : "Sunset"} at \${formatElapsed(event.minutesAfterDeparture)} on the \${event.side}\`,
+            )
+            .join(" · ")}
+        </p>
       </div>
     </div>
   );

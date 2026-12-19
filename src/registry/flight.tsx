@@ -26,6 +26,12 @@ import { cn } from "@/lib/utils";
 
 import { airports, type AirportInfo, type AirportRef } from "./flight-airports";
 import { getAirportInfo, resolveAirport } from "./flight-airports-utils";
+import {
+  getFlightSunEvents,
+  type FlightSunEventsOptions,
+  type SunEvent,
+  type SunTime,
+} from "./flight-sun";
 export type { AirportInfo, AirportRef } from "./flight-airports";
 
 type FlightMapTheme = "light" | "dark";
@@ -554,6 +560,28 @@ type FlightRouteAnimateConfig = {
   onComplete?: () => void;
 };
 
+type FlightRouteSunEventsConfig = {
+  /** Departure time: a Date, ISO string, or Unix milliseconds */
+  departure: SunTime;
+  /**
+   * Time in the air, in minutes. Defaults to the same estimate as the hover
+   * tooltip (great-circle distance at 850 km/h).
+   */
+  durationMinutes?: number;
+  /**
+   * Sun elevation in degrees that counts as the horizon (default: -0.833,
+   * the standard sunrise and sunset). Use about -4 for what passengers see
+   * from cruising altitude.
+   */
+  horizon?: number;
+  /** Show a label with the event and time after departure (default: true) */
+  showLabel?: boolean;
+  /** Additional CSS classes for the event label */
+  labelClassName?: string;
+  /** Called with the computed events whenever they change */
+  onEventsChange?: (events: SunEvent[]) => void;
+};
+
 type FlightRouteProps = {
   /** Origin airport: IATA code or [longitude, latitude] */
   from: AirportRef;
@@ -620,6 +648,12 @@ type FlightRouteProps = {
    *   and animation automatically uses roundTrip mode
    */
   tripType?: "one-way" | "round-trip";
+  /**
+   * Mark where the flight sees the sun rise or set. Pass the departure time
+   * (and optionally the flight duration); each crossing of the horizon along
+   * the route gets a marker.
+   */
+  sunEvents?: FlightRouteSunEventsConfig;
 };
 
 /** Resolve lineStyle preset to a dash array value */
@@ -667,6 +701,153 @@ function buildRouteTooltipHTML(info: RouteHoverInfo): string {
 </div>`;
 }
 
+/** Approximate block time at an 850 km/h average cruising speed */
+function estimateFlightMinutes(distanceKm: number) {
+  return Math.round((distanceKm / 850) * 60);
+}
+
+function formatFlightDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours > 0 ? `${hours}h ${rest}m` : `${rest}m`;
+}
+
+type RouteSunEventsOptions = Omit<FlightSunEventsOptions, "durationMinutes"> & {
+  /** Time in the air in minutes (default: estimated from distance) */
+  durationMinutes?: number;
+  /** Points sampled along the great circle (default: 100) */
+  npoints?: number;
+};
+
+/**
+ * Sunrises and sunsets seen on a great-circle flight between two airports,
+ * flown at constant speed from `departure`.
+ */
+function getRouteSunEvents(
+  from: AirportRef,
+  to: AirportRef,
+  { npoints = 100, durationMinutes, ...options }: RouteSunEventsOptions,
+): SunEvent[] {
+  const fromCoords = resolveAirport(from);
+  const toCoords = resolveAirport(to);
+  return getFlightSunEvents(
+    generateArcCoordinates(fromCoords, toCoords, npoints),
+    {
+      ...options,
+      durationMinutes:
+        durationMinutes ??
+        estimateFlightMinutes(haversineDistance(fromCoords, toCoords)),
+    },
+  );
+}
+
+function SunEventGlyph({ type }: { type: SunEvent["type"] }) {
+  // Half sun on a horizon line; the arrow points up for sunrise.
+  return (
+    <svg aria-hidden="true" width={26} height={26} viewBox="0 0 26 26">
+      <circle
+        cx="13"
+        cy="13"
+        r="12"
+        fill="#fff"
+        stroke="#f59e0b"
+        strokeWidth="1.5"
+      />
+      <path d="M7.5 16a5.5 5.5 0 0 1 11 0Z" fill="#f59e0b" />
+      <line
+        x1="5"
+        y1="16.5"
+        x2="21"
+        y2="16.5"
+        stroke="#0f172a"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <path
+        d={
+          type === "sunrise"
+            ? "M13 4.5v4M11 6.5l2-2 2 2"
+            : "M13 4.5v4M11 6.5l2 2 2-2"
+        }
+        fill="none"
+        stroke="#0f172a"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function FlightSunEventMarkers({
+  path,
+  config,
+  fallbackMinutes,
+}: {
+  path: [number, number][];
+  config: FlightRouteSunEventsConfig;
+  fallbackMinutes: number;
+}) {
+  const departureValue =
+    config.departure instanceof Date
+      ? config.departure.getTime()
+      : config.departure;
+  const durationMinutes = config.durationMinutes ?? fallbackMinutes;
+  const { horizon } = config;
+
+  const events = useMemo(() => {
+    try {
+      return getFlightSunEvents(path, {
+        departure: departureValue,
+        durationMinutes,
+        horizon,
+      });
+    } catch (error) {
+      console.warn(error);
+      return [];
+    }
+  }, [path, departureValue, durationMinutes, horizon]);
+
+  const onEventsChangeRef = useRef(config.onEventsChange);
+  useEffect(() => {
+    onEventsChangeRef.current = config.onEventsChange;
+  });
+  useEffect(() => {
+    onEventsChangeRef.current?.(events);
+  }, [events]);
+
+  const showLabel = config.showLabel ?? true;
+
+  return (
+    <>
+      {events.map((event) => (
+        <MapMarker
+          key={`${event.type}-${event.progress.toFixed(4)}`}
+          longitude={event.coordinates[0]}
+          latitude={event.coordinates[1]}
+        >
+          <MarkerContent className="cursor-default">
+            <SunEventGlyph type={event.type} />
+            {showLabel && (
+              <MarkerLabel
+                position="bottom"
+                className={cn(
+                  "rounded-sm bg-white/90 px-1.5 py-0.5 text-slate-900 shadow-sm",
+                  config.labelClassName,
+                )}
+              >
+                {event.type === "sunrise" ? "Sunrise" : "Sunset"} ·{" "}
+                {formatFlightDuration(event.minutesAfterDeparture)} ·{" "}
+                {event.side}
+              </MarkerLabel>
+            )}
+          </MarkerContent>
+        </MapMarker>
+      ))}
+    </>
+  );
+}
+
 /** Compute hover info for a flight route */
 function computeRouteHoverInfo(
   from: AirportRef,
@@ -686,8 +867,7 @@ function computeRouteHoverInfo(
     : `${toCoords[1].toFixed(2)}\u00b0, ${toCoords[0].toFixed(2)}\u00b0`;
 
   const distanceKm = haversineDistance(fromCoords, toCoords);
-  const avgSpeed = 850; // km/h approximate cruising speed
-  const totalMinutes = Math.round((distanceKm / avgSpeed) * 60);
+  const totalMinutes = estimateFlightMinutes(distanceKm);
   const estimatedHours = Math.floor(totalMinutes / 60);
   const estimatedMinutes = totalMinutes % 60;
 
@@ -724,6 +904,7 @@ function FlightRoute({
   animate,
   hoverEffect = true,
   tripType,
+  sunEvents,
 }: FlightRouteProps) {
   const { map, isLoaded } = useMap();
   const flightMapTheme = useFlightMapTheme();
@@ -973,10 +1154,27 @@ function FlightRoute({
     };
   }, [isLoaded, map, layerId, interactive]);
 
+  // Depend on whether sun events are on, not on the config object, which is
+  // usually recreated every render.
+  const hasSunEvents = !!sunEvents;
+  const sunPath = useMemo(() => {
+    if (!hasSunEvents || !arcGeometry) return null;
+    return unwrapArcCoordinates(arcGeometry);
+  }, [hasSunEvents, arcGeometry]);
+
   if (!fromCoords || !toCoords) return null;
 
   return (
     <>
+      {sunEvents && sunPath && routeInfo && (
+        <FlightSunEventMarkers
+          path={sunPath}
+          config={sunEvents}
+          fallbackMinutes={
+            routeInfo.estimatedHours * 60 + routeInfo.estimatedMinutes
+          }
+        />
+      )}
       {showAirports && (
         <>
           {typeof from === "string" ? (
@@ -2116,9 +2314,11 @@ export {
   getAirportInfo,
   generateArcGeometry,
   generateArcCoordinates,
+  getRouteSunEvents,
 };
 export type {
   FlightRouteAnimateConfig,
+  FlightRouteSunEventsConfig,
   FlightRouteProps,
   FlightAirportProps,
   FlightRouteData,
@@ -2133,6 +2333,7 @@ export {
   FlightRange,
   AircraftTrail,
   FlightFlow,
+  DayNightTerminator,
 } from "./flight-visualizations";
 export type {
   FlightTrackerProps,
@@ -2150,4 +2351,20 @@ export type {
   AircraftTrailProps,
   FlightFlowRoute,
   FlightFlowProps,
+  DayNightTerminatorProps,
 } from "./flight-visualizations";
+export {
+  getSubsolarPoint,
+  getSunElevation,
+  getSunAzimuth,
+  getTerminatorLine,
+  getFlightSunEvents,
+  SUN_HORIZON_DEGREES,
+} from "./flight-sun";
+export type {
+  SubsolarPoint,
+  SunEvent,
+  SunEventType,
+  SunTime,
+  FlightSunEventsOptions,
+} from "./flight-sun";
