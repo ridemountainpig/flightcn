@@ -4,6 +4,7 @@ import { LiveFlightTrackerDemo } from "@/components/recipes/demos/live-flight-tr
 import { AirlineRouteMapDemo } from "@/components/recipes/demos/airline-route-map-demo";
 import { FlightHistoryMapDemo } from "@/components/recipes/demos/flight-history-map-demo";
 import { DayNightFlightDemo } from "@/components/recipes/demos/day-night-flight-demo";
+import { JetStreamFlightDemo } from "@/components/recipes/demos/jet-stream-flight-demo";
 import { WindowViewGuideDemo } from "@/components/recipes/demos/window-view-guide-demo";
 
 export type RecipeStep = {
@@ -842,6 +843,120 @@ export function DayNightFlightMap() {
             .join(" · ")}
         </p>
       </div>
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "jet-stream-flight-map",
+    title: "Show the Jet Stream and Tailwinds on a React Flight Map",
+    navTitle: "Jet Stream Flight Map",
+    description:
+      "Draw live 250 hPa jet-stream winds on a React flight map with JetStreamLayer, and show why the eastbound leg is faster: outbound and return tailwind or headwind with the estimated time difference.",
+    intro:
+      "A great-circle line looks the same in both directions, yet TPE to NRT is often an hour shorter than the way back. The reason is the jet stream, a river of wind near cruising altitude. JetStreamLayer fetches the 250 hPa wind from Open-Meteo's public GFS forecast, with no API key, and draws it as speed shading with moving streamlines. FlightRoute's windsAloft option samples the same wind along the route and puts the tailwind, headwind and time difference in its tooltip.",
+    keywords: [
+      "jet stream map react",
+      "wind map maplibre",
+      "tailwind headwind flight time",
+      "why are eastbound flights faster",
+      "open-meteo 250 hPa wind",
+    ],
+    components: [
+      { name: "JetStreamLayer", href: "/docs/flight#jet-stream-layer" },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: JetStreamFlightDemo,
+    demoNote:
+      "Live GFS forecast for the current hour. Hover the route for the tooltip. Times are cruise at 480 kt over the great circle; real return flights route around the jet core, so read the difference as an upper bound.",
+    steps: [
+      {
+        title: "Draw the jet stream",
+        body: "JetStreamLayer requests the wind on a grid over bounds and shades it by speed: clear below 50 kt, then blue through violet to rose at 200 kt, so only the jet itself stands out. Streamline particles drift with the wind on a canvas over the map and stay anchored to the ground as you pan.\n\nOpen-Meteo counts every grid point against its free daily quota, so keep bounds to the area you show. The default grid is about 300 points. Let east pass 180 to cross the date line.",
+        code: `import { Map } from "@/components/ui/map";
+import { JetStreamLayer } from "@/components/ui/flight";
+
+export function PacificJetStream() {
+  return (
+    <Map center={[170, 35]} zoom={2} renderWorldCopies>
+      {/* [west, south, east, north]: 105°E to 110°W */}
+      <JetStreamLayer bounds={[105, 5, 250, 65]} />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Add tailwind and headwind to the route",
+        body: "Pass windsAloft to FlightRoute. It samples ten points along the great circle, splits the wind at each into the component along the aircraft's heading, and times both legs at a 480 kt cruise. Hover the route and the tooltip shows each leg's mean tailwind or headwind, its time, and how much longer the return takes.",
+        code: `<FlightRoute
+  from="TPE"
+  to="NRT"
+  tripType="round-trip"
+  showAirports
+  showLabel
+  windsAloft
+/>`,
+      },
+      {
+        title: "Use the numbers in your own UI",
+        body: "onWindsChange hands you the outbound and return summaries, including every sample, so you can show them beside the map. Outside React, compareRouteWinds returns the same comparison for any two points.",
+        code: `import { compareRouteWinds } from "@/components/ui/flight";
+
+const { outbound, inbound, differenceMinutes } = await compareRouteWinds(
+  [121.23, 25.08], // TPE
+  [140.39, 35.77], // NRT
+);
+// outbound.meanAlongTrack: 128 (kt tailwind)
+// inbound.meanAlongTrack: -128 (kt headwind)
+// differenceMinutes: 85`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  FlightRoute,
+  JetStreamLayer,
+  type RouteWindComparison,
+} from "@/components/ui/flight";
+
+function formatMinutes(minutes: number) {
+  const total = Math.round(Math.abs(minutes));
+  return \`\${Math.floor(total / 60)}h \${String(total % 60).padStart(2, "0")}m\`;
+}
+
+export function JetStreamFlightMap() {
+  const [winds, setWinds] = useState<RouteWindComparison | null>(null);
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map center={[132, 30]} zoom={3.2} renderWorldCopies>
+        <JetStreamLayer bounds={[105, 5, 165, 52]} />
+        <FlightRoute
+          from="TPE"
+          to="NRT"
+          tripType="round-trip"
+          showAirports
+          showLabel
+          windsAloft={{ onWindsChange: setWinds }}
+        />
+      </Map>
+      {winds && (
+        <div className="absolute bottom-4 left-4 rounded-xl border bg-white/95 px-3 py-2 font-mono text-xs shadow-sm">
+          <p>
+            TPE → NRT: {Math.round(winds.outbound.meanAlongTrack)} kt,{" "}
+            {formatMinutes(winds.outbound.windMinutes)}
+          </p>
+          <p>
+            NRT → TPE: {Math.round(winds.inbound.meanAlongTrack)} kt,{" "}
+            {formatMinutes(winds.inbound.windMinutes)}
+          </p>
+          <p>Return takes {formatMinutes(winds.differenceMinutes)} longer</p>
+        </div>
+      )}
     </div>
   );
 }`,

@@ -3,8 +3,13 @@
   "name": "airline-network-dashboard",
   "title": "Airline Network Dashboard",
   "description": "Weighted hub-and-spoke route network with a ranked destination sidebar and two-way airport highlighting.",
-  "dependencies": ["lucide-react"],
-  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
+  "dependencies": [
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "@flightcn/flight",
+    "https://mapcn.dev/r/map.json"
+  ],
   "files": [
     {
       "path": "src/registry/blocks/airline-network-dashboard/airline-network-dashboard.tsx",

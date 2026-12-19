@@ -11,6 +11,7 @@ import {
   FlightRouteLabel,
   FlightRoutes,
   FlightTracker,
+  JetStreamLayer,
 } from "@/registry/flight";
 import { SatelliteOrbit, SatelliteOrbits } from "@/registry/satellite-orbit";
 import {
@@ -91,6 +92,20 @@ export type DayNightTerminatorPlayground = {
   showLine: boolean;
   showSun: boolean;
 };
+
+export type JetStreamLayerPlayground = {
+  showSpeed: boolean;
+  speedOpacity: number;
+  showStreamlines: boolean;
+  streamlineOpacity: number;
+  particleCount: number;
+  windsAloft: boolean;
+};
+
+/** North Pacific, 100°E to 110°W: the winter jet off Japan and the TPE–SFO route. */
+export const JET_STREAM_DOCS_BOUNDS: [number, number, number, number] = [
+  100, 0, 250, 65,
+];
 
 /** Reference date for the docs playground: near the December solstice. */
 export const DAY_NIGHT_DOCS_DATE = "2026-12-17";
@@ -234,6 +249,7 @@ export type ComponentPreviewArgs =
   | { id: "flight-network"; network: FlightNetworkPlayground }
   | { id: "flight-range"; range: FlightRangePlayground }
   | { id: "day-night-terminator"; dayNight: DayNightTerminatorPlayground }
+  | { id: "jet-stream-layer"; jetStream: JetStreamLayerPlayground }
   | { id: "window-view-guide"; windowView: WindowViewGuidePlayground }
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
@@ -407,6 +423,28 @@ export function renderComponentPreview(
           showLine={args.dayNight.showLine}
           showSun={args.dayNight.showSun}
         />
+      );
+    case "jet-stream-layer":
+      return (
+        <>
+          <JetStreamLayer
+            bounds={JET_STREAM_DOCS_BOUNDS}
+            showSpeed={args.jetStream.showSpeed}
+            speedOpacity={args.jetStream.speedOpacity}
+            showStreamlines={args.jetStream.showStreamlines}
+            streamlineOpacity={args.jetStream.streamlineOpacity}
+            particleCount={args.jetStream.particleCount}
+            animate={allowMotion}
+          />
+          <FlightRoute
+            from="TPE"
+            to="SFO"
+            tripType="round-trip"
+            showAirports
+            showLabel
+            windsAloft={args.jetStream.windsAloft}
+          />
+        </>
       );
     case "window-view-guide":
       return (
@@ -711,6 +749,31 @@ ${aircraftProps}
     twilight={${dayNight.twilight}}
     showLine={${dayNight.showLine}}
     showSun={${dayNight.showSun}}
+  />
+</Map>`,
+      );
+    }
+    case "jet-stream-layer": {
+      const { jetStream } = args;
+      return withSnippetImports(
+        ["FlightRoute", "JetStreamLayer"],
+        "@/components/ui/flight",
+        `<Map center={[175, 35]} zoom={1.8}>
+  <JetStreamLayer
+    bounds={[${JET_STREAM_DOCS_BOUNDS.join(", ")}]}
+    showSpeed={${jetStream.showSpeed}}
+    speedOpacity={${jetStream.speedOpacity}}
+    showStreamlines={${jetStream.showStreamlines}}
+    streamlineOpacity={${jetStream.streamlineOpacity}}
+    particleCount={${jetStream.particleCount}}
+  />
+  <FlightRoute
+    from="TPE"
+    to="SFO"
+    tripType="round-trip"
+    showAirports
+    showLabel
+    windsAloft={${jetStream.windsAloft}}
   />
 </Map>`,
       );

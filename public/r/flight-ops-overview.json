@@ -3,8 +3,13 @@
   "name": "flight-ops-overview",
   "title": "Flight Ops Overview",
   "description": "Operations dashboard with live KPI cards, a multi-flight tracking map, and an en-route sidebar that focuses flights on selection.",
-  "dependencies": ["lucide-react"],
-  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
+  "dependencies": [
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "@flightcn/flight",
+    "https://mapcn.dev/r/map.json"
+  ],
   "files": [
     {
       "path": "src/registry/blocks/flight-ops-overview/flight-ops-overview.tsx",

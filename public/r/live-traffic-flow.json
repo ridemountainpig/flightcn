@@ -3,8 +3,13 @@
   "name": "live-traffic-flow",
   "title": "Live Traffic Flow",
   "description": "Animated aircraft flowing along weighted global corridors with density presets and toggleable route guides.",
-  "dependencies": ["lucide-react"],
-  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
+  "dependencies": [
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "@flightcn/flight",
+    "https://mapcn.dev/r/map.json"
+  ],
   "files": [
     {
       "path": "src/registry/blocks/live-traffic-flow/live-traffic-flow.tsx",

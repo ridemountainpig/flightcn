@@ -3,8 +3,13 @@
   "name": "departures-board",
   "title": "Departures Board",
   "description": "Status-filterable departure list that draws the selected flight on the map — live progress for airborne flights, dashed routes for the rest.",
-  "dependencies": ["lucide-react"],
-  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
+  "dependencies": [
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "@flightcn/flight",
+    "https://mapcn.dev/r/map.json"
+  ],
   "files": [
     {
       "path": "src/registry/blocks/departures-board/departures-board.tsx",

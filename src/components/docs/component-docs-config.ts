@@ -16,6 +16,7 @@ export type ComponentDoc = {
     | "flight-network"
     | "flight-range"
     | "day-night-terminator"
+    | "jet-stream-layer"
     | "window-view-guide"
     | "aircraft-trail"
     | "flight-flow"
@@ -72,6 +73,40 @@ const flightRouteSunEventsConfigProps = [
     type: "(events: SunEvent[]) => void",
     defaultValue: "-",
     description: "Called with the computed sunrise and sunset events",
+  },
+] as const satisfies readonly PropDoc[];
+
+const flightRouteWindsAloftConfigProps = [
+  {
+    name: "time",
+    type: "Date | string | number",
+    defaultValue: "now",
+    description: "Forecast moment to read the wind for",
+  },
+  {
+    name: "pressureLevel",
+    type: "200 | 250 | 300",
+    defaultValue: "250",
+    description: "Pressure level in hPa; 250 is the core of the jet stream",
+  },
+  {
+    name: "cruiseTas",
+    type: "number",
+    defaultValue: "480",
+    description: "Cruise true airspeed in knots that the times assume",
+  },
+  {
+    name: "samples",
+    type: "number",
+    defaultValue: "10",
+    description: "Points sampled along the route",
+  },
+  {
+    name: "onWindsChange",
+    type: "(winds: RouteWindComparison) => void",
+    defaultValue: "-",
+    description:
+      "Called with the outbound and return tailwind, headwind and times",
   },
 ] as const satisfies readonly PropDoc[];
 
@@ -363,6 +398,13 @@ export const componentDocs: readonly ComponentDoc[] = [
         defaultValue: "-",
         description: "Mark where the flight sees the sun rise or set",
       },
+      {
+        name: "windsAloft",
+        type: "boolean | FlightRouteWindsAloftConfig",
+        defaultValue: "-",
+        description:
+          "Fetch the 250 hPa wind along the route and show the outbound and return tailwind or headwind, with the time difference, in the tooltip",
+      },
     ],
     extra: [
       {
@@ -372,6 +414,10 @@ export const componentDocs: readonly ComponentDoc[] = [
       {
         title: "FlightRouteSunEventsConfig",
         props: flightRouteSunEventsConfigProps,
+      },
+      {
+        title: "FlightRouteWindsAloftConfig",
+        props: flightRouteWindsAloftConfigProps,
       },
     ],
   },
@@ -1420,6 +1466,119 @@ export const componentDocs: readonly ComponentDoc[] = [
         type: "number",
         defaultValue: "60000",
         description: "Refresh interval in ms when time is omitted",
+      },
+    ],
+  },
+  {
+    id: "jet-stream-layer",
+    name: "JetStreamLayer",
+    description:
+      "Draws the jet-stream-level wind from Open-Meteo's public GFS forecast, with no API key: speed shading plus streamlines that drift with the wind. Pair it with FlightRoute's windsAloft to show why the eastbound leg is faster.",
+    snippet: `<Map center={[175, 35]} zoom={1.8}>
+  <JetStreamLayer bounds={[100, 0, 250, 65]} />
+  <FlightRoute from="TPE" to="SFO" tripType="round-trip" windsAloft />
+</Map>`,
+    mapCenter: [175, 35],
+    mapZoom: 1.8,
+    props: [
+      {
+        name: "bounds",
+        type: "[west, south, east, north]",
+        defaultValue: "whole world",
+        description:
+          "Area to fetch, in degrees; east may pass 180 to cross the date line",
+      },
+      {
+        name: "time",
+        type: "Date | string | number",
+        defaultValue: "now",
+        description: "Forecast moment; the layer reads the nearest hour",
+      },
+      {
+        name: "pressureLevel",
+        type: "200 | 250 | 300",
+        defaultValue: "250",
+        description: "Pressure level in hPa; 250 is about FL340",
+      },
+      {
+        name: "step",
+        type: "number",
+        defaultValue: "about 300 points",
+        description:
+          "Grid spacing in degrees; Open-Meteo counts each point against its free quota",
+      },
+      {
+        name: "field",
+        type: "WindField",
+        defaultValue: "-",
+        description: "A wind field you already have; skips the request",
+      },
+      {
+        name: "showSpeed",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Shade the map by wind speed",
+      },
+      {
+        name: "speedOpacity",
+        type: "number",
+        defaultValue: "0.55",
+        description: "Opacity of the speed shading",
+      },
+      {
+        name: "colorStops",
+        type: "JetStreamColorStop[]",
+        defaultValue: "50 to 200 kt ramp",
+        description: "Speed-to-color ramp: { speed, color, opacity }",
+      },
+      {
+        name: "showStreamlines",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Draw streamlines that drift with the wind",
+      },
+      {
+        name: "streamlineColor",
+        type: "string",
+        defaultValue: '"#0f172a"',
+        description: "Streamline color",
+      },
+      {
+        name: "streamlineOpacity",
+        type: "number",
+        defaultValue: "0.5",
+        description: "Streamline opacity",
+      },
+      {
+        name: "particleCount",
+        type: "number",
+        defaultValue: "900",
+        description: "Number of streamline particles",
+      },
+      {
+        name: "speedFactor",
+        type: "number",
+        defaultValue: "1",
+        description: "Multiplier for how fast the streamlines move",
+      },
+      {
+        name: "animate",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Animate the streamlines; when false or with reduced motion they are drawn still",
+      },
+      {
+        name: "onLoad",
+        type: "(field: WindField) => void",
+        defaultValue: "-",
+        description: "Called with the wind field once it loads",
+      },
+      {
+        name: "onError",
+        type: "(error: Error) => void",
+        defaultValue: "-",
+        description: "Called when the wind field cannot be fetched",
       },
     ],
   },

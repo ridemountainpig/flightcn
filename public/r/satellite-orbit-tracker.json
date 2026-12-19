@@ -3,7 +3,9 @@
   "name": "satellite-orbit-tracker",
   "title": "Satellite Orbit Tracker",
   "description": "Multi-satellite orbit constellation on a globe with per-satellite visibility toggles and orbital metadata.",
-  "dependencies": ["lucide-react"],
+  "dependencies": [
+    "lucide-react"
+  ],
   "registryDependencies": [
     "@flightcn/satellite",
     "https://mapcn.dev/r/map.json"

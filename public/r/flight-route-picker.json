@@ -3,8 +3,14 @@
   "name": "flight-route-picker",
   "title": "Flight Route Picker",
   "description": "Search airports, explore featured routes, and arrange multiple stopovers to compare flight legs, distance and estimated time in the air.",
-  "dependencies": ["lucide-react", "maplibre-gl"],
-  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
+  "dependencies": [
+    "lucide-react",
+    "maplibre-gl"
+  ],
+  "registryDependencies": [
+    "@flightcn/flight",
+    "https://mapcn.dev/r/map.json"
+  ],
   "files": [
     {
       "path": "src/registry/blocks/flight-route-picker/flight-route-picker.tsx",

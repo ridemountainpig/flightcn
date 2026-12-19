@@ -26,6 +26,7 @@ import {
   type FlightNetworkPlayground,
   type FlightRangePlayground,
   type DayNightTerminatorPlayground,
+  type JetStreamLayerPlayground,
   type WindowViewGuidePlayground,
   type FlightRouteLabelPlayground,
   type FlightRouteLikePlayground,
@@ -121,6 +122,15 @@ const DEFAULT_DAY_NIGHT: DayNightTerminatorPlayground = {
   twilight: true,
   showLine: true,
   showSun: true,
+};
+
+const DEFAULT_JET_STREAM: JetStreamLayerPlayground = {
+  showSpeed: true,
+  speedOpacity: 0.55,
+  showStreamlines: true,
+  streamlineOpacity: 0.5,
+  particleCount: 900,
+  windsAloft: true,
 };
 
 /** Departure hours offered in the window view playground, every three hours. */
@@ -1182,6 +1192,68 @@ function DayNightTerminatorDocSection({
   );
 }
 
+function JetStreamLayerDocSection({ component }: { component: ComponentDoc }) {
+  const [jetStream, setJetStream] =
+    useState<JetStreamLayerPlayground>(DEFAULT_JET_STREAM);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "jet-stream-layer", jetStream }),
+    [jetStream],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      showSpeed: booleanControl(jetStream.showSpeed, (value) =>
+        setJetStream((prev) => ({ ...prev, showSpeed: value })),
+      ),
+      speedOpacity: {
+        kind: "number",
+        value: jetStream.speedOpacity,
+        onChange: (value) =>
+          setJetStream((prev) => ({
+            ...prev,
+            speedOpacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.05,
+        disabled: !jetStream.showSpeed,
+      },
+      showStreamlines: booleanControl(jetStream.showStreamlines, (value) =>
+        setJetStream((prev) => ({ ...prev, showStreamlines: value })),
+      ),
+      streamlineOpacity: {
+        kind: "number",
+        value: jetStream.streamlineOpacity,
+        onChange: (value) =>
+          setJetStream((prev) => ({
+            ...prev,
+            streamlineOpacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.05,
+        disabled: !jetStream.showStreamlines,
+      },
+      particleCount: {
+        kind: "number",
+        value: jetStream.particleCount,
+        onChange: (value) =>
+          setJetStream((prev) => ({
+            ...prev,
+            particleCount: Math.round(clampNumber(value, 0, 4000)),
+          })),
+        step: 100,
+        disabled: !jetStream.showStreamlines,
+      },
+    };
+  }, [jetStream]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
 function WindowViewGuideDocSection({ component }: { component: ComponentDoc }) {
   const [windowView, setWindowView] =
     useState<WindowViewGuidePlayground>(DEFAULT_WINDOW_VIEW);
@@ -1466,6 +1538,8 @@ export function ComponentDocSection({
       return <FlightRangeDocSection component={component} />;
     case "day-night-terminator":
       return <DayNightTerminatorDocSection component={component} />;
+    case "jet-stream-layer":
+      return <JetStreamLayerDocSection component={component} />;
     case "window-view-guide":
       return <WindowViewGuideDocSection component={component} />;
     case "aircraft-trail":

@@ -40,6 +40,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Weighted flight networks, geodesic range bands, and route annotations
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
 - Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
+- Live jet-stream winds (250 hPa) with outbound and return tailwind, headwind and time difference on a route
 - Window seat guide: sunrise, sunset, landmarks and aurora per window side, with a recommended seat
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
@@ -69,6 +70,7 @@ Installed files:
 - `components/ui/flight-airports-utils.ts`
 - `components/ui/flight-visualizations.tsx`
 - `components/ui/flight-sun.ts`
+- `components/ui/flight-wind.ts`
 - `components/ui/flight-window-view.ts`
 - `components/ui/flight-window-view-guide.tsx`
 
@@ -142,6 +144,10 @@ Draw one or more true geodesic distance bands from an airport or coordinate. Use
 ### `DayNightTerminator`
 
 Shade the night side of the Earth for any moment, with civil, nautical and astronomical twilight bands and the subsolar point. Pair it with `FlightRoute`'s `sunEvents={{ departure, durationMinutes }}` to mark where a flight sees the sun rise or set, with the time after takeoff and which side of the aircraft to look out of. `getRouteSunEvents` returns the same data outside React.
+
+### `JetStreamLayer`
+
+Draw the jet-stream-level wind from Open-Meteo's public GFS forecast (no API key): speed shading from 50 to 200 kt plus streamlines that drift with the wind. Pass `bounds` as `[west, south, east, north]` to fetch only the area you show; Open-Meteo counts each grid point against its free quota. Give `FlightRoute` the `windsAloft` option to show the outbound and return tailwind or headwind and the estimated time difference in its tooltip. `compareRouteWinds` returns the same numbers outside React.
 
 ### `WindowViewGuide`
 
