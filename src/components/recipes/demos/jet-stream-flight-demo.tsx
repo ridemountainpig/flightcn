@@ -133,6 +133,7 @@ export function JetStreamFlightDemo({ className }: { className?: string }) {
             key={item.label}
             type="button"
             onClick={() => {
+              if (index === routeIndex) return;
               setRouteIndex(index);
               setField(null);
               setFailed(false);

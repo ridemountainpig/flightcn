@@ -86,7 +86,7 @@ export function RecipesPage() {
                 </div>
 
                 <div className="-mx-2 mt-4 sm:mx-0">
-                  <DocsMapMountWhenVisible placeholderClassName="flex h-80 w-full items-center justify-center rounded-xl bg-[#d9d8d6] text-sm text-slate-500 sm:h-96 lg:h-[480px]">
+                  <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-[#d9d8d6] text-sm text-slate-500 sm:h-96 lg:h-[480px]">
                     <Demo />
                   </DocsMapMountWhenVisible>
                 </div>

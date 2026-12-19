@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useReducedMotion } from "framer-motion";
 
@@ -33,9 +33,17 @@ function useSimulatedFeed(paused: boolean) {
   return { progress, altitude, speed };
 }
 
+const LIVE_TRACKER_CENTER: [number, number] = [131.2, 30.9];
+
 export function LiveFlightTrackerDemo({ className }: { className?: string }) {
   const reducedMotion = useReducedMotion();
   const zoom = useResponsiveZoom(3.05);
+  // Stable per zoom: a new object every feed tick would make the controlled
+  // map jump back to this view and undo the user's drag or zoom.
+  const viewport = useMemo(
+    () => ({ center: LIVE_TRACKER_CENTER, zoom }),
+    [zoom],
+  );
   const feed = useSimulatedFeed(!!reducedMotion);
 
   return (
@@ -48,7 +56,7 @@ export function LiveFlightTrackerDemo({ className }: { className?: string }) {
       <Map
         className="h-full w-full"
         scrollZoom={false}
-        viewport={{ center: [131.2, 30.9], zoom }}
+        viewport={viewport}
         onViewportChange={() => {}}
         styles={mapStyles}
       >
