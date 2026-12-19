@@ -39,6 +39,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Controlled live-flight tracking with completed and remaining route segments
 - Weighted flight networks, geodesic range bands, and route annotations
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
+- Local departure and arrival times, time zones and the date line along a route, and jet lag tips
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
 - Optional airport labels, hover states, and route animation
@@ -66,6 +67,9 @@ Installed files:
 - `components/ui/flight-airports.ts`
 - `components/ui/flight-airports-utils.ts`
 - `components/ui/flight-visualizations.tsx`
+- `components/ui/flight-time-zones.ts`
+- `components/ui/flight-time-zones-data.ts`
+- `components/ui/flight-time-zone-strip.tsx`
 
 ### Satellite
 
@@ -133,6 +137,10 @@ Render a weighted airport network with scalable routes and nodes plus connected-
 ### `FlightRange`
 
 Draw one or more true geodesic distance bands from an airport or coordinate. Use a globe projection for long ranges when geographic shape matters; Mercator intentionally distorts high-latitude circles.
+
+### `FlightTimeZoneStrip`
+
+Answer the passenger's clock questions for one flight: local departure and arrival times with UTC offsets, the time difference and calendar day change, every time zone boundary and the International Date Line along the great circle, the stretch that is night at the destination, and simple jet lag tips. A departure string without an offset is read as local time at the origin, every built-in airport has an IANA time zone, and offsets come from the browser's Intl data, so daylight saving time is handled. `FlightTimeZoneCrossings` marks the same boundaries and the date line on the map, and `getFlightTimeline` returns the data outside React.
 
 ### `AircraftTrail`
 

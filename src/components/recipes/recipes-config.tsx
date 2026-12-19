@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { LiveFlightTrackerDemo } from "@/components/recipes/demos/live-flight-tracker-demo";
 import { AirlineRouteMapDemo } from "@/components/recipes/demos/airline-route-map-demo";
 import { FlightHistoryMapDemo } from "@/components/recipes/demos/flight-history-map-demo";
+import { TimeZoneFlightDemo } from "@/components/recipes/demos/time-zone-flight-demo";
 
 export type RecipeStep = {
   title: string;
@@ -668,6 +669,159 @@ export function FlightHistoryMap() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "flight-time-zones",
+    title:
+      "Show Local Arrival Time, Time Difference and Jet Lag Tips for a Flight in React",
+    navTitle: "Time Zones & Arrival Time",
+    description:
+      "Tell passengers what time they land, how far the clock moves and when to sleep: FlightTimeZoneStrip shows local departure and arrival times, every time zone and the date line along the route, and jet lag tips.",
+    intro:
+      "The first question about any long flight is what time it lands — in local time, on which day. FlightTimeZoneStrip answers it from a departure time and a duration: it looks up each airport's time zone, handles daylight saving time through the browser's Intl data, and lays the route's time zone boundaries and date line along a strip with the stretch that is night at the destination. FlightTimeZoneCrossings marks the same boundaries on the map.",
+    keywords: [
+      "flight arrival time local time react",
+      "time zone difference flight",
+      "international date line map",
+      "jet lag calculator",
+      "flight time zones component",
+    ],
+    components: [
+      { name: "FlightTimeZoneStrip", href: "/docs/flight#flight-time-zones" },
+      {
+        name: "FlightTimeZoneCrossings",
+        href: "/docs/flight#flight-time-zones",
+      },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: TimeZoneFlightDemo,
+    demoNote:
+      "Pick a flight and scrub it: the strip shows both local clocks as the aircraft crosses each time zone. Schedules are illustrative; tips are rules of thumb, not medical advice.",
+    steps: [
+      {
+        title: "Show local departure and arrival times",
+        body: 'Give FlightTimeZoneStrip the two airports, a departure time and the time in the air. A departure string without an offset, like "2026-12-17T23:40", is read as local time at the origin, which is how schedules are printed. A Date, Unix milliseconds or an ISO string with an offset works too.\n\nThe strip shows both local times with their UTC offsets, the time difference, and a badge when you land on another calendar day. Every built-in airport has an IANA time zone, and the offsets come from the browser\'s Intl data, so daylight saving time is right for any date.',
+        code: `import { FlightTimeZoneStrip } from "@/components/ui/flight";
+
+<FlightTimeZoneStrip
+  from="TPE"
+  to="LAX"
+  departure="2026-12-17T23:40" // local time in Taipei
+  durationMinutes={690}
+/>
+// 23:40 Thu, Dec 17 (UTC+8) → 19:10 Thu, Dec 17 (UTC−8)
+// Los Angeles is 16h behind Taoyuan · crosses 8 time zones and the date line`,
+      },
+      {
+        title: "Mark the time zones and the date line",
+        body: "Between the two clocks, the strip marks every time zone boundary the great circle crosses, labelled with the new UTC offset, and the International Date Line with the day you gain or lose. Over open ocean these are the nautical time zones, 15° wide, which is the legal time at sea; the two ends use the airports' real time zones.\n\nFlightTimeZoneCrossings puts the same marks on the map and draws the date line, bent around the Aleutians, Kiribati, Samoa and Tonga.",
+        code: `<Map center={[180, 35]} zoom={1.4} renderWorldCopies>
+  <FlightTimeZoneCrossings from="TPE" to="LAX" />
+  <FlightRoute from="TPE" to="LAX" showAirports showLabel />
+</Map>`,
+      },
+      {
+        title: "Follow the flight",
+        body: "Pass progress (0 to 1) and the strip shows the aircraft and what the clock reads at both ends at that moment. Drive FlightRoute's animation from the same value to keep the map and the strip together.",
+        code: `const [progress, setProgress] = useState(0.4);
+
+<FlightRoute from="TPE" to="LAX" animate={{ progress }} />
+<FlightTimeZoneStrip
+  from="TPE"
+  to="LAX"
+  departure="2026-12-17T23:40"
+  durationMinutes={690}
+  progress={progress}
+/>`,
+      },
+      {
+        title: "Jet lag tips, or your own UI",
+        body: "Under the strip are simple tips that follow from the shift: which way to move your bedtime before you fly, when it is night at the destination so you can sleep on board, what to do given the time you land, and roughly how many days it takes to adjust. Hide them with showTips={false}.\n\ngetFlightTimeline returns everything the strip shows as data, so you can build your own itinerary card, translate the tips by their id, or render it on the server.",
+        code: `import { getFlightTimeline } from "@/components/ui/flight";
+
+const timeline = getFlightTimeline("LAX", "TPE", {
+  departure: "2026-12-17T23:50",
+  durationMinutes: 855,
+});
+timeline.arrival.clock;          // "06:05"
+timeline.calendarDayChange;      // 2
+timeline.timeDifferenceMinutes;  // 960
+timeline.sleepWindow;            // { startClock: "22:00", endClock: "06:05", ... }
+timeline.tips.map((tip) => tip.id);
+// ["before", "on-board", "arrival", "light", "recovery"]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useEffect, useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  FlightRoute,
+  FlightTimeZoneCrossings,
+  FlightTimeZoneStrip,
+} from "@/components/ui/flight";
+
+const FLIGHT = {
+  from: "TPE",
+  to: "LAX",
+  departure: "2026-12-17T23:40", // local time at the origin
+  durationMinutes: 690,
+};
+
+export function FlightTimeZoneMap() {
+  const [progress, setProgress] = useState(0);
+  const [playing, setPlaying] = useState(true);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(
+      () => setProgress((value) => (value >= 1 ? 0 : Math.min(1, value + 0.003))),
+      60,
+    );
+    return () => clearInterval(timer);
+  }, [playing]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="h-[380px] overflow-hidden rounded-xl">
+        <Map center={[180, 35]} zoom={1.4} renderWorldCopies>
+          <FlightTimeZoneCrossings
+            from={FLIGHT.from}
+            to={FLIGHT.to}
+            durationMinutes={FLIGHT.durationMinutes}
+          />
+          <FlightRoute
+            from={FLIGHT.from}
+            to={FLIGHT.to}
+            showAirports
+            showLabel
+            animate={{ progress }}
+          />
+        </Map>
+      </div>
+      <FlightTimeZoneStrip
+        from={FLIGHT.from}
+        to={FLIGHT.to}
+        departure={FLIGHT.departure}
+        durationMinutes={FLIGHT.durationMinutes}
+        progress={progress}
+      />
+      <input
+        type="range"
+        aria-label="Flight progress"
+        min={0}
+        max={1000}
+        value={Math.round(progress * 1000)}
+        onChange={(event) => {
+          setPlaying(false);
+          setProgress(Number(event.target.value) / 1000);
+        }}
+      />
     </div>
   );
 }`,

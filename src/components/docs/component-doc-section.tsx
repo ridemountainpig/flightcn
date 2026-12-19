@@ -25,6 +25,8 @@ import {
   type FlightFlowPlayground,
   type FlightNetworkPlayground,
   type FlightRangePlayground,
+  type FlightTimeZonesPlayground,
+  TIME_ZONE_DOCS_FLIGHTS,
   type FlightRouteLabelPlayground,
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
@@ -129,6 +131,24 @@ const DEFAULT_FLIGHT_FLOW: FlightFlowPlayground = {
   aircraftSize: 18,
   duration: 12000,
   npoints: 100,
+};
+
+const TIME_ZONE_DEPARTURE_OPTIONS = [
+  "07:30",
+  "10:00",
+  "13:15",
+  "16:45",
+  "19:00",
+  "21:10",
+  "23:40",
+];
+
+const DEFAULT_TIME_ZONES: FlightTimeZonesPlayground = {
+  route: "TPE \u2192 LAX",
+  departure: "23:40",
+  showDateLine: true,
+  showZones: true,
+  hour12: false,
 };
 
 function clampNumber(value: number, min: number, max: number) {
@@ -271,6 +291,11 @@ function DocSectionShell({
             onViewportChange={noopViewportChange}
             styles={mapStyles}
             projection={component.projection}
+            // Map spreads its props into MapLibre, where an explicit
+            // undefined would override the single-world default.
+            {...(component.renderWorldCopies
+              ? { renderWorldCopies: true }
+              : {})}
           >
             {renderComponentPreview(previewArgs, !reducedMotion)}
           </Map>
@@ -1287,6 +1312,46 @@ function FlightFlowDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function FlightTimeZonesDocSection({ component }: { component: ComponentDoc }) {
+  const [timeZones, setTimeZones] =
+    useState<FlightTimeZonesPlayground>(DEFAULT_TIME_ZONES);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "flight-time-zones", timeZones }),
+    [timeZones],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      from: {
+        kind: "select",
+        value: timeZones.route,
+        onChange: (value) =>
+          setTimeZones((prev) => ({ ...prev, route: value })),
+        options: Object.keys(TIME_ZONE_DOCS_FLIGHTS),
+      },
+      departure: {
+        kind: "select",
+        value: timeZones.departure,
+        onChange: (value) =>
+          setTimeZones((prev) => ({ ...prev, departure: value })),
+        options: TIME_ZONE_DEPARTURE_OPTIONS,
+      },
+      hour12: booleanControl(timeZones.hour12, (value) =>
+        setTimeZones((prev) => ({ ...prev, hour12: value })),
+      ),
+    };
+  }, [timeZones]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
 export function ComponentDocSection({
   component,
 }: {
@@ -1309,6 +1374,8 @@ export function ComponentDocSection({
       return <FlightNetworkDocSection component={component} />;
     case "flight-range":
       return <FlightRangeDocSection component={component} />;
+    case "flight-time-zones":
+      return <FlightTimeZonesDocSection component={component} />;
     case "aircraft-trail":
       return <AircraftTrailDocSection component={component} />;
     case "flight-flow":

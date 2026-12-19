@@ -8,6 +8,8 @@ import {
   FlightRoute,
   FlightRouteLabel,
   FlightRoutes,
+  FlightTimeZoneCrossings,
+  FlightTimeZoneStrip,
   FlightTracker,
 } from "@/registry/flight";
 import { SatelliteOrbit, SatelliteOrbits } from "@/registry/satellite-orbit";
@@ -184,6 +186,38 @@ import { ${componentNames.join(", ")} } from "${componentPath}";
 ${snippet}`;
 }
 
+export type FlightTimeZonesPlayground = {
+  /** "TPE → LAX" */
+  route: string;
+  /** Local departure time at the origin, "23:40" */
+  departure: string;
+  showDateLine: boolean;
+  showZones: boolean;
+  hour12: boolean;
+};
+
+/** Illustrative schedules for the time zone playground. */
+export const TIME_ZONE_DOCS_FLIGHTS: Record<
+  string,
+  { from: string; to: string; durationMinutes: number }
+> = {
+  "TPE \u2192 LAX": { from: "TPE", to: "LAX", durationMinutes: 690 },
+  "LAX \u2192 TPE": { from: "LAX", to: "TPE", durationMinutes: 855 },
+  "LHR \u2192 SIN": { from: "LHR", to: "SIN", durationMinutes: 770 },
+  "JFK \u2192 LHR": { from: "JFK", to: "LHR", durationMinutes: 415 },
+  "SYD \u2192 SCL": { from: "SYD", to: "SCL", durationMinutes: 745 },
+};
+
+/** Reference date for the time zone playground. */
+export const TIME_ZONE_DOCS_DATE = "2026-12-17";
+
+function timeZoneDocsFlight(play: FlightTimeZonesPlayground) {
+  const flight =
+    TIME_ZONE_DOCS_FLIGHTS[play.route] ??
+    TIME_ZONE_DOCS_FLIGHTS["TPE \u2192 LAX"];
+  return { ...flight, departure: `${TIME_ZONE_DOCS_DATE}T${play.departure}` };
+}
+
 export type ComponentPreviewArgs =
   | { id: "flight-airport"; airport: AirportPlayground }
   | { id: "flight-route"; route: FlightRouteLikePlayground }
@@ -195,6 +229,7 @@ export type ComponentPreviewArgs =
   | { id: "flight-range"; range: FlightRangePlayground }
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
+  | { id: "flight-time-zones"; timeZones: FlightTimeZonesPlayground }
   | { id: "satellite-orbit"; satellite: SatelliteOrbitPlayground }
   | { id: "satellite-orbits"; satellites: SatelliteOrbitPlayground };
 
@@ -203,6 +238,38 @@ export function renderComponentPreview(
   allowMotion = true,
 ) {
   switch (args.id) {
+    case "flight-time-zones": {
+      const flight = timeZoneDocsFlight(args.timeZones);
+      return (
+        <>
+          <FlightTimeZoneCrossings
+            from={flight.from}
+            to={flight.to}
+            durationMinutes={flight.durationMinutes}
+            showDateLine={args.timeZones.showDateLine}
+            showZones={args.timeZones.showZones}
+          />
+          <FlightRoute
+            key={`${flight.from}-${flight.to}`}
+            from={flight.from}
+            to={flight.to}
+            showAirports
+            showLabel
+          />
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 sm:inset-x-3 sm:bottom-3">
+            <FlightTimeZoneStrip
+              from={flight.from}
+              to={flight.to}
+              departure={flight.departure}
+              durationMinutes={flight.durationMinutes}
+              hour12={args.timeZones.hour12}
+              showTips={false}
+              className="pointer-events-auto border-black/10 bg-white/95 backdrop-blur"
+            />
+          </div>
+        </>
+      );
+    }
     case "flight-airport":
       return (
         <>
@@ -451,6 +518,31 @@ export function renderComponentPreview(
 
 export function buildSnippet(args: ComponentPreviewArgs): string {
   switch (args.id) {
+    case "flight-time-zones": {
+      const flight = timeZoneDocsFlight(args.timeZones);
+      const { showDateLine, showZones, hour12 } = args.timeZones;
+      return withSnippetImports(
+        ["FlightRoute", "FlightTimeZoneCrossings", "FlightTimeZoneStrip"],
+        "@/components/ui/flight",
+        `<Map center={[180, 38]} zoom={1.3} renderWorldCopies>
+  <FlightTimeZoneCrossings
+    from="${flight.from}"
+    to="${flight.to}"
+    showDateLine={${showDateLine}}
+    showZones={${showZones}}
+  />
+  <FlightRoute from="${flight.from}" to="${flight.to}" showAirports showLabel />
+</Map>
+
+<FlightTimeZoneStrip
+  from="${flight.from}"
+  to="${flight.to}"
+  departure="${flight.departure}" // local time at ${flight.from}
+  durationMinutes={${flight.durationMinutes}}
+  hour12={${hour12}}
+/>`,
+      );
+    }
     case "flight-airport": {
       const { airport } = args;
       return withSnippetImports(
