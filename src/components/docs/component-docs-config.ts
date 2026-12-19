@@ -1889,7 +1889,7 @@ export const componentDocs: readonly ComponentDoc[] = [
     id: "airspace-avoidance-layer",
     name: "AirspaceAvoidanceLayer",
     description:
-      "Compares the great circle with the shortest route around closed airspace: the ideal route as a dashed line, the detour as a solid one, the closed zones as translucent polygons, and the extra distance, flying time and fuel. Comes with sample zones for Russia, Ukraine, Belarus, North Korea and Iran, and takes your own GeoJSON.",
+      "Compares the great circle with the shortest route around closed airspace: the ideal route as a dashed line, the detour as a solid one, the closed zones as translucent polygons, and the extra distance, flying time and fuel. Comes with sample zones for Russia, Ukraine, Belarus, North Korea and Iran, and takes your own GeoJSON. A zone that contains the origin or destination is left out, since the flight can't avoid it.",
     snippet: `<Map projection={{ type: "globe" }} center={[62, 44]} zoom={1.55}>
   <AirspaceAvoidanceLayer
     from="TPE"
@@ -1924,7 +1924,8 @@ export const componentDocs: readonly ComponentDoc[] = [
         name: "marginKm",
         type: "number",
         defaultValue: "25",
-        description: "How far the detour stays clear of each closed border",
+        description:
+          "How far each corner of the detour is pushed off a closed border; legs between corners only avoid crossing it",
       },
       {
         name: "cruiseSpeedKnots",

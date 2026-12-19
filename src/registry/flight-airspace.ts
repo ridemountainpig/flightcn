@@ -32,7 +32,10 @@ export const AIRSPACE_DEFAULT_CRUISE_KNOTS = 480;
  * A350-900 in cruise.
  */
 export const AIRSPACE_DEFAULT_FUEL_BURN_KG_PER_HOUR = 6000;
-/** How far the detour stays clear of a closed border, in km (12 NM ≈ 22 km). */
+/**
+ * How far each corner of the detour is pushed off a closed border, in km
+ * (12 NM ≈ 22 km). Legs between corners only avoid crossing the border.
+ */
 export const AIRSPACE_DEFAULT_MARGIN_KM = 25;
 
 /** A Polygon or MultiPolygon geometry, as in GeoJSON. Longitudes may run past ±180°. */
@@ -500,6 +503,8 @@ export function isInsideAirspaceZone(
 
 /** Longest edge, in degrees, before an edge is split for the crossing tests. */
 const MAX_EDGE_DEGREES = 2;
+/** Smallest distance a corner is pushed off the border, in km. */
+const MIN_CORNER_OFFSET_KM = 0.5;
 const EDGES_PER_CHUNK = 16;
 
 type Edge = { a: Vector; b: Vector; normal: Vector };
@@ -632,7 +637,9 @@ function arcCrossesZone(
  * turns away from the zone (or runs straight), pushed `marginKm` outward.
  */
 function outwardCorners(zone: PreparedZone, marginKm: number): Vector[] {
-  const margin = marginKm / EARTH_RADIUS_KM;
+  // Corners exactly on the border would touch it, which the crossing test
+  // rejects, so always step at least a few hundred metres off.
+  const margin = Math.max(marginKm, MIN_CORNER_OFFSET_KM) / EARTH_RADIUS_KM;
   const corners: Vector[] = [];
   for (const ring of zone.rings) {
     const vectors = ring.map(toVector);
@@ -661,7 +668,7 @@ function outwardCorners(zone: PreparedZone, marginKm: number): Vector[] {
 }
 
 export type AirspaceAvoidanceOptions = {
-  /** How far the detour stays clear of each closed border, in km (default: 25) */
+  /** How far each corner of the detour is pushed off a closed border, in km (default: 25) */
   marginKm?: number;
   /** Cruise speed in still air, in knots, for the time estimate (default: 480) */
   cruiseSpeedKnots?: number;
@@ -763,8 +770,15 @@ export function findAirspaceAvoidanceRoute(
 
   const start = toVector(from);
   const end = toVector(to);
-  const crosses = (a: Vector, b: Vector, only?: PreparedZone[]) => {
+  const crosses = (a: Vector, b: Vector, only?: PreparedZone[]): boolean => {
     const normal = cross(a, b);
+    if (norm(normal) < 1e-9 && dot(a, b) < 0) {
+      // (Near-)antipodal: check the path sampleGreatCircle draws, in halves.
+      const middle = toVector(
+        sampleGreatCircle(toCoordinates(a), toCoordinates(b), 3)[1],
+      );
+      return crosses(a, middle, only) || crosses(middle, b, only);
+    }
     return (only ?? active).some((zone) => arcCrossesZone(a, b, normal, zone));
   };
   const blocked = active.filter((zone) => crosses(start, end, [zone]));
