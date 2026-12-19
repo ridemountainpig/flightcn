@@ -8,6 +8,7 @@ import { JetStreamFlightDemo } from "@/components/recipes/demos/jet-stream-fligh
 import { WindowViewGuideDemo } from "@/components/recipes/demos/window-view-guide-demo";
 import { EtopsDiversionDemo } from "@/components/recipes/demos/etops-diversion-demo";
 import { TimeZoneFlightDemo } from "@/components/recipes/demos/time-zone-flight-demo";
+import { ChaseCameraDemo } from "@/components/recipes/demos/chase-camera-demo";
 
 export type RecipeStep = {
   title: string;
@@ -1409,6 +1410,155 @@ export function FlightTimeZoneMap() {
         durationMinutes={FLIGHT.durationMinutes}
         progress={progress}
       />
+      <input
+        type="range"
+        aria-label="Flight progress"
+        min={0}
+        max={1000}
+        value={Math.round(progress * 1000)}
+        onChange={(event) => {
+          setPlaying(false);
+          setProgress(Number(event.target.value) / 1000);
+        }}
+      />
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "flight-chase-camera",
+    title: "Follow a Flight with a Cinematic 3D Globe Camera in React",
+    navTitle: "3D Chase Camera",
+    description:
+      "Turn a flight replay into a movie shot: FlightChaseCamera follows the aircraft on a MapLibre globe from behind the tail, in orbit, or low and looking ahead, and hands the camera back the moment the user drags the map.",
+    intro:
+      "A flight drawn on a flat overview tells you where it goes; a camera that rides along tells you what it feels like. FlightChaseCamera is a controller you drop inside <Map>: give it the same route and progress as the aircraft and it keeps the camera on it, turning with the heading and easing every move so playback looks smooth. It draws nothing itself, so it works with FlightTracker, FlightRoute's animation or a live AircraftTrail.",
+    keywords: [
+      "maplibre follow camera react",
+      "3d globe flight animation",
+      "chase camera map",
+      "flight replay cinematic camera",
+      "maplibre globe pitch bearing follow",
+    ],
+    components: [
+      { name: "FlightChaseCamera", href: "/docs/flight#flight-chase-camera" },
+      { name: "FlightTracker", href: "/docs/flight#flight-tracker" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: ChaseCameraDemo,
+    demoNote:
+      "Switch between Chase, Orbit and Forward. Drag the map to take the camera, then press Re-lock to follow the aircraft again.",
+    steps: [
+      {
+        title: "Put the camera on the aircraft",
+        body: "Render FlightChaseCamera inside a globe Map, next to whatever draws the aircraft, and pass it the same from, to and progress. The camera computes the aircraft's position and heading along the great circle, with the same constant-speed timing FlightTracker and FlightRoute use, so it stays on the plane they draw.\n\nThe default Chase shot sits behind the tail at a 60° tilt and keeps the aircraft a little below the centre, leaving room to see where it is going.",
+        code: `import { Map } from "@/components/ui/map";
+import { FlightChaseCamera, FlightTracker } from "@/components/ui/flight";
+
+<Map projection={{ type: "globe" }}>
+  <FlightTracker from="TPE" to="SFO" progress={progress} />
+  <FlightChaseCamera from="TPE" to="SFO" progress={progress} />
+</Map>`,
+      },
+      {
+        title: "Pick a shot",
+        body: 'mode switches between three shots. "chase" follows behind the tail, "orbit" circles the aircraft at orbitSpeed degrees per second, and "forward" drops low (76° tilt) and looks out to the horizon ahead. Every change is eased with exponential smoothing, set by smoothing in seconds, so a mode switch or a turn never jumps.\n\nzoom, pitch and offset override the mode\'s framing. When the user prefers reduced motion, the orbit holds still.',
+        code: `<FlightChaseCamera
+  from="TPE"
+  to="SFO"
+  progress={progress}
+  mode="orbit"
+  orbitSpeed={8}
+  zoom={4.5}
+  smoothing={0.6}
+/>`,
+      },
+      {
+        title: "Hand the camera back",
+        body: "The moment the user drags, rotates or tilts the map, the camera lets go and the lock button turns into Re-lock; pressing it glides back to the aircraft. Wheel and pinch zoom don't release it: they adjust the shot's zoom and keep following.\n\nThe built-in controls show the three modes and the lock. Control mode and locked yourself to drive them from your own UI, or hide the bar with showControls={false}.",
+        code: `const [locked, setLocked] = useState(true);
+const [mode, setMode] = useState<FlightChaseCameraMode>("chase");
+
+<FlightChaseCamera
+  from="TPE"
+  to="SFO"
+  progress={progress}
+  mode={mode}
+  onModeChange={setMode}
+  locked={locked}
+  onLockedChange={setLocked}
+/>`,
+      },
+      {
+        title: "Follow a live or recorded position",
+        body: "For a live feed or an AircraftTrail replay there is no great circle to follow. Pass position instead, and heading if you have it; without a heading the camera uses the course from the previous position. position takes precedence over from, to and progress.",
+        code: `const latest = positions[positions.length - 1];
+
+<Map projection={{ type: "globe" }}>
+  <AircraftTrail positions={positions} to="NRT" />
+  <FlightChaseCamera
+    position={[latest.longitude, latest.latitude]}
+    mode="chase"
+  />
+</Map>`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useEffect, useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  FlightChaseCamera,
+  FlightTracker,
+  type FlightChaseCameraMode,
+} from "@/components/ui/flight";
+
+const GLOBE = { type: "globe" } as const;
+
+export function ChaseCameraReplay() {
+  const [progress, setProgress] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [mode, setMode] = useState<FlightChaseCameraMode>("chase");
+  const [locked, setLocked] = useState(true);
+
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    let last: number | null = null;
+    const step = (now: number) => {
+      const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
+      last = now;
+      // A full flight in about 70 seconds.
+      setProgress((value) => (value >= 1 ? 0 : Math.min(1, value + dt / 70)));
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="h-[440px] overflow-hidden rounded-xl">
+        <Map center={[121.2, 25]} zoom={4} pitch={60} projection={GLOBE}>
+          <FlightTracker
+            from="TPE"
+            to="SFO"
+            progress={progress}
+            altitude={38000}
+            speed={492}
+          />
+          <FlightChaseCamera
+            from="TPE"
+            to="SFO"
+            progress={progress}
+            mode={mode}
+            onModeChange={setMode}
+            locked={locked}
+            onLockedChange={setLocked}
+          />
+        </Map>
+      </div>
       <input
         type="range"
         aria-label="Flight progress"

@@ -22,6 +22,7 @@ export type ComponentDoc = {
     | "aircraft-trail"
     | "flight-flow"
     | "flight-time-zones"
+    | "flight-chase-camera"
     | "satellite-orbit"
     | "satellite-orbits";
   name: string;
@@ -2181,6 +2182,144 @@ export const componentDocs: readonly ComponentDoc[] = [
             description: "Unique identifier for the date line layer",
           },
         ],
+      },
+    ],
+  },
+  {
+    id: "flight-chase-camera",
+    name: "FlightChaseCamera",
+    description:
+      "A camera controller for <Map> that follows an aircraft on the globe from behind the tail, in orbit, or low and looking ahead. It eases every move with the progress and heading, lets go when the user drags the map, and re-locks with one click.",
+    snippet: `<Map projection={{ type: "globe" }}>
+  <FlightTracker from="TPE" to="SFO" progress={progress} />
+  <FlightChaseCamera from="TPE" to="SFO" progress={progress} />
+</Map>`,
+    mapCenter: [121.2, 25],
+    mapZoom: 4,
+    projection: { type: "globe" },
+    props: [
+      {
+        name: "from",
+        type: "AirportRef",
+        defaultValue: "-",
+        description:
+          "Departure airport; with to and progress, the camera follows the great circle",
+      },
+      {
+        name: "to",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Arrival airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "progress",
+        type: "number",
+        defaultValue: "0",
+        description:
+          "Flight progress from 0 to 1; pass the same value as FlightTracker or FlightRoute's animate",
+      },
+      {
+        name: "position",
+        type: "[number, number]",
+        defaultValue: "-",
+        description:
+          "Explicit aircraft position for live feeds or AircraftTrail; takes precedence over from/to/progress",
+      },
+      {
+        name: "heading",
+        type: "number",
+        defaultValue: "course from the previous position",
+        description: "Aircraft heading in degrees clockwise from north",
+      },
+      {
+        name: "mode",
+        type: '"chase" | "orbit" | "forward"',
+        defaultValue: "-",
+        description:
+          "Camera mode (controlled): behind the tail, circling, or low and looking ahead",
+      },
+      {
+        name: "defaultMode",
+        type: '"chase" | "orbit" | "forward"',
+        defaultValue: '"chase"',
+        description: "Initial mode when mode is not controlled",
+      },
+      {
+        name: "onModeChange",
+        type: "(mode: FlightChaseCameraMode) => void",
+        defaultValue: "-",
+        description: "Called when a mode button is pressed",
+      },
+      {
+        name: "locked",
+        type: "boolean",
+        defaultValue: "-",
+        description: "Whether the camera follows the aircraft (controlled)",
+      },
+      {
+        name: "defaultLocked",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Initial lock when locked is not controlled",
+      },
+      {
+        name: "onLockedChange",
+        type: "(locked: boolean) => void",
+        defaultValue: "-",
+        description:
+          "Called with false when the user drags, rotates or tilts the map, and with true on re-lock",
+      },
+      {
+        name: "zoom",
+        type: "number",
+        defaultValue: "5.4 / 5 / 6.6 by mode",
+        description:
+          "Override the shot's zoom; wheel and pinch zoom while locked adjust it",
+      },
+      {
+        name: "pitch",
+        type: "number",
+        defaultValue: "60 / 52 / 76 by mode",
+        description: "Override the shot's tilt in degrees (up to 85)",
+      },
+      {
+        name: "offset",
+        type: "number",
+        defaultValue: "0.18 / 0 / 0.26 by mode",
+        description:
+          "Where the aircraft sits, as a fraction of the map height below the centre",
+      },
+      {
+        name: "orbitSpeed",
+        type: "number",
+        defaultValue: "12",
+        description:
+          "Orbit speed in degrees per second; holds still when the user prefers reduced motion",
+      },
+      {
+        name: "smoothing",
+        type: "number",
+        defaultValue: "0.45",
+        description:
+          "Seconds the camera takes to settle on a new target; 0 snaps every frame",
+      },
+      {
+        name: "showControls",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Show the mode switch and re-lock button over the map",
+      },
+      {
+        name: "controlsPosition",
+        type: '"top-left" | "top-right" | "bottom-left" | "bottom-right"',
+        defaultValue: '"top-right"',
+        description: "Corner for the controls",
+      },
+      {
+        name: "className",
+        type: "string",
+        defaultValue: "-",
+        description: "Additional CSS classes for the controls",
       },
     ],
   },

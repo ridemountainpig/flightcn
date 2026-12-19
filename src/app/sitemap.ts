@@ -19,6 +19,7 @@ const recipeSlugs = [
   "window-seat-guide",
   "etops-diversion-map",
   "flight-time-zones",
+  "flight-chase-camera",
 ] as const;
 
 /**

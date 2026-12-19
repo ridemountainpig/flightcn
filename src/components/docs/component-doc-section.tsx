@@ -32,6 +32,8 @@ import {
   ETOPS_DOCS_ROUTES,
   type FlightTimeZonesPlayground,
   TIME_ZONE_DOCS_FLIGHTS,
+  type FlightChaseCameraPlayground,
+  CHASE_CAMERA_DOCS_ROUTES,
   type FlightRouteLabelPlayground,
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
@@ -207,6 +209,14 @@ const DEFAULT_TIME_ZONES: FlightTimeZonesPlayground = {
   hour12: false,
 };
 
+const DEFAULT_CHASE_CAMERA: FlightChaseCameraPlayground = {
+  route: "TPE \u2192 SFO",
+  mode: "chase",
+  orbitSpeed: 12,
+  smoothing: 0.45,
+  showControls: true,
+};
+
 function clampNumber(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -325,6 +335,12 @@ function DocSectionShell({
 }) {
   const zoom = useResponsiveZoom(component.mapZoom);
   const reducedMotion = useReducedMotion();
+  // A stable object: the controlled map re-applies its viewport whenever
+  // this changes, which would fight camera controllers in the preview.
+  const viewport = useMemo(
+    () => ({ center: mapCenter, zoom }),
+    [mapCenter, zoom],
+  );
 
   return (
     <section
@@ -343,10 +359,7 @@ function DocSectionShell({
         <DocsMapMountWhenVisible>
           <Map
             className="h-80 w-full sm:h-96"
-            viewport={{
-              center: mapCenter,
-              zoom,
-            }}
+            viewport={viewport}
             onViewportChange={noopViewportChange}
             styles={mapStyles}
             projection={component.projection}
@@ -1679,6 +1692,73 @@ function FlightTimeZonesDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function FlightChaseCameraDocSection({
+  component,
+}: {
+  component: ComponentDoc;
+}) {
+  const [chaseCamera, setChaseCamera] =
+    useState<FlightChaseCameraPlayground>(DEFAULT_CHASE_CAMERA);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "flight-chase-camera", chaseCamera }),
+    [chaseCamera],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      from: {
+        kind: "select",
+        value: chaseCamera.route,
+        onChange: (value) =>
+          setChaseCamera((prev) => ({ ...prev, route: value })),
+        options: Object.keys(CHASE_CAMERA_DOCS_ROUTES),
+      },
+      mode: {
+        kind: "select",
+        value: chaseCamera.mode,
+        onChange: (value) =>
+          setChaseCamera((prev) => ({
+            ...prev,
+            mode: value as FlightChaseCameraPlayground["mode"],
+          })),
+        options: ["chase", "orbit", "forward"],
+      },
+      orbitSpeed: {
+        kind: "number",
+        value: chaseCamera.orbitSpeed,
+        onChange: (value) =>
+          setChaseCamera((prev) => ({
+            ...prev,
+            orbitSpeed: clampNumber(value, -60, 60),
+          })),
+        step: 2,
+      },
+      smoothing: {
+        kind: "number",
+        value: chaseCamera.smoothing,
+        onChange: (value) =>
+          setChaseCamera((prev) => ({
+            ...prev,
+            smoothing: clampNumber(value, 0, 3),
+          })),
+        step: 0.05,
+      },
+      showControls: booleanControl(chaseCamera.showControls, (value) =>
+        setChaseCamera((prev) => ({ ...prev, showControls: value })),
+      ),
+    };
+  }, [chaseCamera]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
 export function ComponentDocSection({
   component,
 }: {
@@ -1711,6 +1791,8 @@ export function ComponentDocSection({
       return <EtopsLayerDocSection component={component} />;
     case "flight-time-zones":
       return <FlightTimeZonesDocSection component={component} />;
+    case "flight-chase-camera":
+      return <FlightChaseCameraDocSection component={component} />;
     case "aircraft-trail":
       return <AircraftTrailDocSection component={component} />;
     case "flight-flow":
