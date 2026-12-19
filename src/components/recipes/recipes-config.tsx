@@ -32,7 +32,7 @@ export type RecipeConfig = {
   components: readonly { name: string; href: string }[];
   /** Registry item the install step adds, e.g. "@flightcn/flight". */
   installItem: string;
-  demo: ComponentType<{ className?: string; mapClassName?: string }>;
+  demo: ComponentType<{ className?: string }>;
   /** One line under the live demo explaining what it shows. */
   demoNote: string;
   /** Optional link under the demo to a ready-made page built on the recipe. */

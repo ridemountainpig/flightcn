@@ -33,14 +33,7 @@ const AIRLINE_ROUTES: readonly FlightNetworkRoute[] = [
 /** Bottom padding clears the hint chip. */
 const FIT_PADDING = { top: 40, bottom: 56, left: 40, right: 40 };
 
-export function AirlineRouteMapDemo({
-  className,
-  mapClassName,
-}: {
-  className?: string;
-  /** Extra classes for the map box, e.g. a shorter height in previews. */
-  mapClassName?: string;
-}) {
+export function AirlineRouteMapDemo({ className }: { className?: string }) {
   const [selected, setSelected] = useState<string | null>(null);
 
   const selectedSummary = useMemo(() => {
@@ -65,12 +58,12 @@ export function AirlineRouteMapDemo({
     <div
       className={cn(
         "relative h-72 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]",
-        mapClassName,
         className,
       )}
     >
       <Map
         className="h-full w-full"
+        scrollZoom={false}
         center={[168, 15]}
         zoom={1.55}
         styles={mapStyles}

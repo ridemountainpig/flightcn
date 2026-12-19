@@ -61,14 +61,7 @@ function formatUtc(timestamp: number) {
   return `${new Date(timestamp).toISOString().slice(11, 16)} UTC`;
 }
 
-export function DayNightFlightDemo({
-  className,
-  mapClassName,
-}: {
-  className?: string;
-  /** Extra classes for the map box, e.g. a shorter height in previews. */
-  mapClassName?: string;
-}) {
+export function DayNightFlightDemo({ className }: { className?: string }) {
   const reducedMotion = useReducedMotion();
   const [flightIndex, setFlightIndex] = useState(0);
   const [progress, setProgress] = useState(0.35);
@@ -99,12 +92,12 @@ export function DayNightFlightDemo({
     <div
       className={cn(
         "relative h-80 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]",
-        mapClassName,
         className,
       )}
     >
       <Map
         className="h-full w-full"
+        scrollZoom={false}
         center={[180, 30]}
         zoom={1.5}
         styles={mapStyles}

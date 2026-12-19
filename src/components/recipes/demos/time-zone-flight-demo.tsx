@@ -53,14 +53,7 @@ const FIT_ROUTES = Object.fromEntries(
   FLIGHTS.map((flight) => [flight.key, [{ from: flight.from, to: flight.to }]]),
 );
 
-export function TimeZoneFlightDemo({
-  className,
-  mapClassName,
-}: {
-  className?: string;
-  /** Extra classes for the map box, e.g. a shorter height in previews. */
-  mapClassName?: string;
-}) {
+export function TimeZoneFlightDemo({ className }: { className?: string }) {
   const reducedMotion = useReducedMotion();
   const [flightKey, setFlightKey] = useState<string>(FLIGHTS[0].key);
   const [progress, setProgress] = useState(0.38);
@@ -80,14 +73,10 @@ export function TimeZoneFlightDemo({
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-3", className)}>
-      <div
-        className={cn(
-          "relative h-64 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-80 lg:h-[380px]",
-          mapClassName,
-        )}
-      >
+      <div className="relative h-64 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-80 lg:h-[380px]">
         <Map
           className="h-full w-full"
+          scrollZoom={false}
           center={[180, 35]}
           zoom={1.4}
           styles={mapStyles}

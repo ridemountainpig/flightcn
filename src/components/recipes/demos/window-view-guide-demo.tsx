@@ -61,14 +61,7 @@ function departureIso(hour: number) {
   return `${DEMO_DATE}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00Z`;
 }
 
-export function WindowViewGuideDemo({
-  className,
-  mapClassName,
-}: {
-  className?: string;
-  /** Extra classes for the map box, e.g. a shorter height in previews. */
-  mapClassName?: string;
-}) {
+export function WindowViewGuideDemo({ className }: { className?: string }) {
   const [flightIndex, setFlightIndex] = useState(0);
   const [departureHour, setDepartureHour] = useState(FLIGHTS[0].departureHour);
   const [progress, setProgress] = useState(0);
@@ -90,14 +83,10 @@ export function WindowViewGuideDemo({
         className,
       )}
     >
-      <div
-        className={cn(
-          "relative h-80 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]",
-          mapClassName,
-        )}
-      >
+      <div className="relative h-80 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]">
         <Map
           className="h-full w-full"
+          scrollZoom={false}
           center={[130, 35]}
           zoom={2}
           styles={mapStyles}

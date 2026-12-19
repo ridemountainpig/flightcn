@@ -67,14 +67,7 @@ function computeStats(flights: readonly { from: string; to: string }[]) {
   };
 }
 
-export function FlightHistoryMapDemo({
-  className,
-  mapClassName,
-}: {
-  className?: string;
-  /** Extra classes for the map box, e.g. a shorter height in previews. */
-  mapClassName?: string;
-}) {
+export function FlightHistoryMapDemo({ className }: { className?: string }) {
   const stats = useMemo(() => computeStats(FLIGHTS), []);
 
   const statItems = [
@@ -88,12 +81,12 @@ export function FlightHistoryMapDemo({
     <div
       className={cn(
         "relative h-72 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]",
-        mapClassName,
         className,
       )}
     >
       <Map
         className="h-full w-full"
+        scrollZoom={false}
         center={[178, 34]}
         zoom={1.62}
         styles={mapStyles}
