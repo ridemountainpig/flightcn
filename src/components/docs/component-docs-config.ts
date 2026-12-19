@@ -22,6 +22,7 @@ export type ComponentDoc = {
     | "aircraft-trail"
     | "flight-flow"
     | "flight-time-zones"
+    | "flight-altitude-profile"
     | "satellite-orbit"
     | "satellite-orbits";
   name: string;
@@ -2179,6 +2180,200 @@ export const componentDocs: readonly ComponentDoc[] = [
             type: "string",
             defaultValue: "auto-generated",
             description: "Unique identifier for the date line layer",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "flight-altitude-profile",
+    name: "FlightAltitudeProfile",
+    description:
+      "A vertical profile under the map: the aircraft's altitude, the ground below from Open-Meteo or your own elevations, top of climb and top of descent. Hover or drag it to read altitude, height above the ground and the distance to the top of descent; FlightAltitudeProfileMarkers moves the map marker with it.",
+    snippet: `<FlightAltitudeProfile
+  from="KTM"
+  to="PEK"
+  progress={progress}
+  onProgressChange={setProgress}
+/>`,
+    mapCenter: [101, 29],
+    mapZoom: 2.6,
+    props: [
+      {
+        name: "from",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Departure airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "to",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Arrival airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "cruiseAltitudeFt",
+        type: "number",
+        defaultValue: "37000",
+        description:
+          "Cruise altitude in feet for the modelled climb, cruise and descent",
+      },
+      {
+        name: "altitudes",
+        type: "number[]",
+        defaultValue: "-",
+        description:
+          "Your own altitudes in feet, evenly spaced from takeoff to landing (a recorded track or flight plan); replaces the model",
+      },
+      {
+        name: "terrain",
+        type: '"open-meteo" | number[] | false',
+        defaultValue: '"open-meteo"',
+        description:
+          "Ground under the route: fetched from Open-Meteo's free elevation API, your own elevations in meters evenly spaced along the route, or hidden",
+      },
+      {
+        name: "terrainEndpoint",
+        type: "string",
+        defaultValue: "Open-Meteo",
+        description: 'Elevation endpoint used when terrain is "open-meteo"',
+      },
+      {
+        name: "durationMinutes",
+        type: "number",
+        defaultValue: "estimated from distance",
+        description: "Time in the air, for the minutes to the top of descent",
+      },
+      {
+        name: "climbNmPer1000Ft",
+        type: "number",
+        defaultValue: "3.5",
+        description: "Climb gradient in nautical miles per 1,000 ft",
+      },
+      {
+        name: "descentNmPer1000Ft",
+        type: "number",
+        defaultValue: "3",
+        description:
+          "Descent gradient in nautical miles per 1,000 ft; 3 is the 3° path",
+      },
+      {
+        name: "samples",
+        type: "number",
+        defaultValue: "160",
+        description: "Points along the route",
+      },
+      {
+        name: "progress",
+        type: "number",
+        defaultValue: "-",
+        description: "Selected point from 0 (takeoff) to 1 (landing)",
+      },
+      {
+        name: "onProgressChange",
+        type: "(progress: number) => void",
+        defaultValue: "-",
+        description:
+          "Called as the pointer moves over the profile, on drag and on arrow keys; drive FlightRoute and the markers with it",
+      },
+      {
+        name: "units",
+        type: '"ft" | "m"',
+        defaultValue: '"ft"',
+        description: "Units for altitudes",
+      },
+      {
+        name: "height",
+        type: "number",
+        defaultValue: "132",
+        description: "Chart height in pixels",
+      },
+      {
+        name: "compact",
+        type: "boolean",
+        defaultValue: "false",
+        description: "One-line readout instead of the four stats, for overlays",
+      },
+      {
+        name: "className",
+        type: "string",
+        defaultValue: "-",
+        description: "Additional CSS classes for the card",
+      },
+      {
+        name: "onProfileChange",
+        type: "(profile: FlightAltitudeProfileResult) => void",
+        defaultValue: "-",
+        description:
+          "Called with the profile, and again when terrain arrives; getFlightAltitudeProfile returns the same outside React",
+      },
+    ],
+    extra: [
+      {
+        title: "FlightAltitudeProfileMarkers",
+        props: [
+          {
+            name: "from",
+            type: "AirportRef",
+            defaultValue: "-",
+            description:
+              "Departure airport: IATA code or [longitude, latitude]",
+          },
+          {
+            name: "to",
+            type: "AirportRef",
+            defaultValue: "-",
+            description: "Arrival airport: IATA code or [longitude, latitude]",
+          },
+          {
+            name: "profile",
+            type: "FlightAltitudeProfileResult | null",
+            defaultValue: "-",
+            description:
+              "The profile from onProfileChange, so the tag shows the same altitude and ground as the strip",
+          },
+          {
+            name: "progress",
+            type: "number",
+            defaultValue: "-",
+            description:
+              "Selected point from 0 to 1; shows an altitude tag there",
+          },
+          {
+            name: "cruiseAltitudeFt",
+            type: "number",
+            defaultValue: "37000",
+            description: "Cruise altitude when no profile is given",
+          },
+          {
+            name: "altitudes",
+            type: "number[]",
+            defaultValue: "-",
+            description: "Your own altitudes in feet when no profile is given",
+          },
+          {
+            name: "durationMinutes",
+            type: "number",
+            defaultValue: "estimated from distance",
+            description: "Time in the air when no profile is given",
+          },
+          {
+            name: "showTopOfClimb",
+            type: "boolean",
+            defaultValue: "true",
+            description: "Mark the top of climb (TOC) on the map",
+          },
+          {
+            name: "showTopOfDescent",
+            type: "boolean",
+            defaultValue: "true",
+            description: "Mark the top of descent (TOD) on the map",
+          },
+          {
+            name: "units",
+            type: '"ft" | "m"',
+            defaultValue: '"ft"',
+            description: "Units for the altitude tag",
           },
         ],
       },

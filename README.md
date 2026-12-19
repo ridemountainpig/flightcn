@@ -44,6 +44,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Live jet-stream winds (250 hPa) with outbound and return tailwind, headwind and time difference on a route
 - Window seat guide: sunrise, sunset, landmarks and aurora per window side, with a recommended seat
 - Local departure and arrival times, time zones and the date line along a route, and jet lag tips
+- Altitude and terrain profile under the map, linked to the aircraft on the map, with top of climb and top of descent
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
 - Optional airport labels, hover states, and route animation
@@ -79,6 +80,8 @@ Installed files:
 - `components/ui/flight-time-zones.ts`
 - `components/ui/flight-time-zones-data.ts`
 - `components/ui/flight-time-zone-strip.tsx`
+- `components/ui/flight-altitude-profile.ts`
+- `components/ui/flight-altitude-profile-strip.tsx`
 
 ### Satellite
 
@@ -167,6 +170,10 @@ Draw the ETOPS area of operation for twin-engine aircraft: a circle around each 
 
 Answer the passenger's clock questions for one flight: local departure and arrival times with UTC offsets, the time difference and calendar day change, every time zone boundary and the International Date Line along the great circle, the stretch that is night at the destination, and simple jet lag tips. A departure string without an offset is read as local time at the origin, every built-in airport has an IANA time zone, and offsets come from the browser's Intl data, so daylight saving time is handled. `FlightTimeZoneCrossings` marks the same boundaries and the date line on the map, and `getFlightTimeline` returns the data outside React.
 
+### `FlightAltitudeProfile`
+
+Add the side view under the map: the aircraft's altitude from takeoff to landing, the ground along the great circle and the top of climb (TOC) and top of descent (TOD). Hover, drag or use the arrow keys on it to read altitude, height above the ground and the distance to TOD; `onProgressChange` drives FlightRoute's `animate={{ progress }}` so the aircraft on the map follows, and `FlightAltitudeProfileMarkers` marks TOC, TOD and the aircraft's altitude on the map. Terrain comes from Open-Meteo's free elevation API by default, or pass your own elevations in meters; pass `altitudes` in feet to draw a recorded track instead of the modelled climb, cruise and 3° descent. `getFlightAltitudeProfile` returns the data outside React. The model is an illustration, not a flight plan.
+
 ### `AircraftTrail`
 
 ![Recorded aircraft trail replay with altitude gradient rendered with flightcn](public/demos/aircraft-trail.gif)
@@ -220,6 +227,7 @@ Step-by-step guides for the things people actually build with flightcn — each 
 - [How to build a window seat guide](https://flightcn.yencheng.dev/recipes/window-seat-guide) — `WindowViewGuide` marks sunrise, sunset, landmarks and aurora per window side and recommends seat A or K
 - [How to draw ETOPS diversion areas](https://flightcn.yencheng.dev/recipes/etops-diversion-map) — `EtopsLayer` draws ETOPS 60 to 330-minute circles around alternates and flags the stretches of a route beyond the limit
 - [How to show local arrival time and jet lag tips](https://flightcn.yencheng.dev/recipes/flight-time-zones) — `FlightTimeZoneStrip` shows local departure and arrival times, time zones and the date line along the route, and jet lag tips
+- [How to show a flight's altitude profile and the terrain below](https://flightcn.yencheng.dev/recipes/flight-altitude-profile) — `FlightAltitudeProfile` draws climb, cruise and descent over the ground, linked to the aircraft on the map
 
 ## Playground
 
