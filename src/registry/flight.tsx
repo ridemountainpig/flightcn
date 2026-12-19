@@ -2131,6 +2131,8 @@ export {
   FlightRouteLabel,
   FlightNetwork,
   FlightRange,
+  EtopsLayer,
+  analyzeEtopsRoute,
   AircraftTrail,
   FlightFlow,
 } from "./flight-visualizations";
@@ -2145,9 +2147,30 @@ export type {
   FlightNetworkProps,
   FlightRangeBand,
   FlightRangeProps,
+  EtopsLayerProps,
+  EtopsRouteAnalysisOptions,
   AircraftTrailAltitudeColorStop,
   AircraftTrailPosition,
   AircraftTrailProps,
   FlightFlowRoute,
   FlightFlowProps,
 } from "./flight-visualizations";
+export {
+  ETOPS_LEVELS,
+  ETOPS_DEFAULT_SPEED_KNOTS,
+  ETOPS_ALTERNATES,
+  getEtopsRadiusKm,
+  getDiversionMinutes,
+  greatCircleDistanceKm,
+  sampleGreatCircle,
+  analyzeEtopsPath,
+  getEtopsSampleAt,
+} from "./flight-etops";
+export type {
+  EtopsAlternateInput,
+  EtopsAlternate,
+  EtopsRouteSample,
+  EtopsExceedance,
+  EtopsRouteAnalysis,
+  EtopsRouteOptions,
+} from "./flight-etops";

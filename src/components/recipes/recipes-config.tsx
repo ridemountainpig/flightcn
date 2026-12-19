@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { LiveFlightTrackerDemo } from "@/components/recipes/demos/live-flight-tracker-demo";
 import { AirlineRouteMapDemo } from "@/components/recipes/demos/airline-route-map-demo";
 import { FlightHistoryMapDemo } from "@/components/recipes/demos/flight-history-map-demo";
+import { EtopsDiversionDemo } from "@/components/recipes/demos/etops-diversion-demo";
 
 export type RecipeStep = {
   title: string;
@@ -668,6 +669,151 @@ export function FlightHistoryMap() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "etops-diversion-map",
+    title: "Draw ETOPS Diversion Areas for Twin-Engine Flights in React",
+    navTitle: "ETOPS Diversion Map",
+    description:
+      "Show where a twin-engine flight can and cannot reach a diversion airport in time. EtopsLayer draws ETOPS 60, 120, 180 or 330-minute circles around alternates, flags the stretches of a route beyond the limit, and shows the nearest alternate as you hover.",
+    intro:
+      "A great-circle line hides the rule that shapes every oceanic twin-engine flight: an A350, 787, 777 or A321XLR must stay within a set flying time of a diversion airport on one engine. ETOPS approvals set that time at 60, 120, 180 or 330 minutes. EtopsLayer turns it into circles around each alternate, checks a route against them, and colors the parts that fall outside. Everything is computed in the browser from flightcn's airport list, with no API.",
+    keywords: [
+      "etops map",
+      "etops 180 map",
+      "etops react component",
+      "twin engine diversion airport map",
+      "maplibre etops layer",
+      "extended range twin operations visualization",
+    ],
+    components: [
+      { name: "EtopsLayer", href: "/docs/flight#etops-layer" },
+      { name: "FlightAirport", href: "/docs/flight#flight-airport" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: EtopsDiversionDemo,
+    demoNote:
+      "Switch ETOPS levels to see the red stretches grow or vanish. Hover the route, or drag the slider, to see the nearest alternate and the one-engine diversion time. Distances are in still air at 420 knots, so this is a visual approximation, not flight planning.",
+    steps: [
+      {
+        title: "Draw the circles",
+        body: "Each circle is the area an aircraft can reach from an alternate within the ETOPS time on one engine: minutes ÷ 60 × one-engine cruise speed. At the default 420 knots, ETOPS 120 is about 1,560 km and ETOPS 180 about 2,330 km.\n\nPass your alternates as IATA codes, [longitude, latitude] pairs, or { name, coordinates } for airfields that are not in the airport list. Leave them out and the layer uses ETOPS_ALTERNATES, a global spread of common oceanic and polar alternates.",
+        code: `import { Map } from "@/components/ui/map";
+import { EtopsLayer } from "@/components/ui/flight";
+
+export function NorthPacificAlternates() {
+  return (
+    <Map projection={{ type: "globe" }} center={[-170, 45]} zoom={1.6}>
+      <EtopsLayer
+        etopsMinutes={180}
+        speedKnots={420}
+        alternates={[
+          "ANC",
+          "HNL",
+          "NRT",
+          "CTS",
+          { name: "CDB", coordinates: [-162.7254, 55.2056] },
+          { name: "SYA", coordinates: [174.1136, 52.7123] },
+        ]}
+      />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Check a route",
+        body: 'Add from and to and the layer samples the great circle, finds the nearest alternate at each point, and draws the route in red wherever that diversion would take longer than the ETOPS time. The route\'s own origin and destination count as alternates too; turn that off with includeEndpoints={false}.\n\ncircles="route" draws only the circles of the alternates the route actually leans on, which keeps the map readable with a long alternate list.',
+        code: `<EtopsLayer
+  from="TPE"
+  to="SFO"
+  etopsMinutes={120}
+  circles="route"
+/>`,
+      },
+      {
+        title: "Read the diversion as you hover",
+        body: "Hovering the route shows the nearest alternate, the one-engine flying time to it and the distance, with a dashed line to the airport and its circle outlined. On touch screens, or to drive it from your own UI, pass progress (0 to 1) to pin the readout to a point along the route.",
+        code: `const [progress, setProgress] = useState(0.5);
+
+<EtopsLayer from="SYD" to="SCL" etopsMinutes={180} progress={progress} />
+<input
+  type="range"
+  min={0}
+  max={1}
+  step={0.001}
+  value={progress}
+  onChange={(event) => setProgress(Number(event.target.value))}
+/>`,
+      },
+      {
+        title: "Use the analysis in your own UI",
+        body: "onAnalysisChange hands you the result: every sample with its nearest alternate and diversion time, the stretches beyond the limit, the worst point and whether the route is within the limit throughout. analyzeEtopsRoute returns the same data outside React, for a table, a server-rendered page or a test.",
+        code: `import { analyzeEtopsRoute } from "@/components/ui/flight";
+
+const analysis = analyzeEtopsRoute("SYD", "SCL", { etopsMinutes: 180 });
+analysis.compliant; // false
+analysis.worst?.nearest?.name; // "CHC"
+analysis.exceedances;
+// [{ startProgress: 0.38, endProgress: 0.79, lengthKm: 4752, maxDiversionMinutes: 318 }]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  ETOPS_LEVELS,
+  EtopsLayer,
+  FlightAirport,
+  type EtopsRouteAnalysis,
+} from "@/components/ui/flight";
+
+const ROUTE = { from: "TPE", to: "SFO" };
+
+export function EtopsDiversionMap() {
+  const [etopsMinutes, setEtopsMinutes] = useState(120);
+  const [analysis, setAnalysis] = useState<EtopsRouteAnalysis | null>(null);
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map center={[-175, 42]} zoom={1.8} renderWorldCopies>
+        <EtopsLayer
+          from={ROUTE.from}
+          to={ROUTE.to}
+          etopsMinutes={etopsMinutes}
+          circles="route"
+          onAnalysisChange={setAnalysis}
+        />
+        <FlightAirport code={ROUTE.from} />
+        <FlightAirport code={ROUTE.to} />
+      </Map>
+      <div className="absolute top-3 left-3 flex gap-1.5">
+        {ETOPS_LEVELS.map((level) => (
+          <button
+            key={level}
+            type="button"
+            onClick={() => setEtopsMinutes(level)}
+            className={
+              level === etopsMinutes
+                ? "rounded-full bg-slate-950 px-2.5 py-1 text-xs text-white"
+                : "rounded-full border bg-white px-2.5 py-1 text-xs"
+            }
+          >
+            ETOPS {level}
+          </button>
+        ))}
+      </div>
+      {analysis && (
+        <p className="absolute bottom-4 left-4 rounded-lg border bg-white/95 px-3 py-2 font-mono text-xs shadow-sm">
+          {analysis.compliant
+            ? \`Within ETOPS \${etopsMinutes} all the way\`
+            : \`\${Math.round(analysis.outsideShare * 100)}% of the route is beyond \${etopsMinutes} min\`}
+        </p>
+      )}
     </div>
   );
 }`,

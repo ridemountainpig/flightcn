@@ -15,6 +15,7 @@ export type ComponentDoc = {
     | "flight-route-label"
     | "flight-network"
     | "flight-range"
+    | "etops-layer"
     | "aircraft-trail"
     | "flight-flow"
     | "satellite-orbit"
@@ -1306,6 +1307,149 @@ export const componentDocs: readonly ComponentDoc[] = [
             description: "Fill opacity for this band",
           },
         ],
+      },
+    ],
+  },
+  {
+    id: "etops-layer",
+    name: "EtopsLayer",
+    description:
+      "Draws the ETOPS diversion area for twin-engine aircraft: a circle around each alternate airport sized by the approved one-engine flying time. Give it a route and it colors the stretches beyond the limit, and hovering the route shows the nearest alternate and the diversion time.",
+    snippet: `<Map projection={{ type: "globe" }} center={[-170, 42]} zoom={1.5}>
+  <EtopsLayer from="TPE" to="SFO" etopsMinutes={120} circles="route" />
+</Map>`,
+    mapCenter: [-170, 42],
+    mapZoom: 1.5,
+    projection: { type: "globe" },
+    props: [
+      {
+        name: "etopsMinutes",
+        type: "number",
+        defaultValue: "-",
+        description:
+          "ETOPS approval in minutes of one-engine flying time, such as 60, 120, 180 or 330",
+      },
+      {
+        name: "speedKnots",
+        type: "number",
+        defaultValue: "420",
+        description:
+          "One-engine-inoperative cruise speed in still air; sets each circle's radius",
+      },
+      {
+        name: "alternates",
+        type: "readonly EtopsAlternateInput[]",
+        defaultValue: "ETOPS_ALTERNATES",
+        description:
+          "Diversion airports: IATA codes, [lng, lat] pairs, or { name, coordinates }",
+      },
+      {
+        name: "from",
+        type: "AirportRef",
+        defaultValue: "-",
+        description:
+          "Route origin; with to, the route is checked against the limit",
+      },
+      {
+        name: "to",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Route destination",
+      },
+      {
+        name: "includeEndpoints",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Count the route's origin and destination as alternates",
+      },
+      {
+        name: "circles",
+        type: '"all" | "route" | "none"',
+        defaultValue: '"all"',
+        description:
+          "Draw every alternate's circle, only those nearest somewhere on the route, or none",
+      },
+      {
+        name: "color",
+        type: "string",
+        defaultValue: '"#0284c7"',
+        description: "Coverage circle color",
+      },
+      {
+        name: "fillOpacity",
+        type: "number",
+        defaultValue: "0.06",
+        description: "Fill opacity of each circle",
+      },
+      {
+        name: "routeColor",
+        type: "string",
+        defaultValue: '"#0f172a"',
+        description: "Route color where an alternate is within the limit",
+      },
+      {
+        name: "warningColor",
+        type: "string",
+        defaultValue: '"#dc2626"',
+        description: "Route and readout color beyond the limit",
+      },
+      {
+        name: "routeWidth",
+        type: "number",
+        defaultValue: "3",
+        description: "Route line width in pixels",
+      },
+      {
+        name: "showAlternates",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Draw a dot at each alternate",
+      },
+      {
+        name: "showLabels",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Label alternates; with a route, only those used on the route",
+      },
+      {
+        name: "interactive",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Show the nearest alternate and diversion time while hovering the route",
+      },
+      {
+        name: "progress",
+        type: "number",
+        defaultValue: "-",
+        description:
+          "Pin the diversion readout to a point on the route (0 to 1); hover overrides it",
+      },
+      {
+        name: "samples",
+        type: "number",
+        defaultValue: "256",
+        description: "Points sampled along the route",
+      },
+      {
+        name: "steps",
+        type: "number",
+        defaultValue: "96",
+        description: "Vertices per coverage circle",
+      },
+      {
+        name: "id",
+        type: "string",
+        defaultValue: "auto-generated",
+        description: "Unique identifier for the layer's sources and layers",
+      },
+      {
+        name: "onAnalysisChange",
+        type: "(analysis: EtopsRouteAnalysis) => void",
+        defaultValue: "-",
+        description:
+          "Called with the route analysis: samples, stretches beyond the limit, and the worst point",
       },
     ],
   },

@@ -23,6 +23,19 @@ import {
 
 import type { AirportRef } from "./flight-airports";
 import { resolveAirport } from "./flight-airports-utils";
+import {
+  ETOPS_ALTERNATES,
+  ETOPS_DEFAULT_SPEED_KNOTS,
+  analyzeEtopsPath,
+  getEtopsRadiusKm,
+  getEtopsSampleAt,
+  greatCircleDistanceKm,
+  sampleGreatCircle,
+  type EtopsAlternate,
+  type EtopsAlternateInput,
+  type EtopsRouteAnalysis,
+  type EtopsRouteSample,
+} from "./flight-etops";
 
 type Coordinates = [number, number];
 type RouteGeometry =
@@ -1387,6 +1400,526 @@ function FlightRange({
   ) : null;
 }
 
+export type EtopsLayerProps = {
+  /** ETOPS approval in minutes of one-engine flying time: 60, 120, 180, 330… */
+  etopsMinutes: number;
+  /** One-engine-inoperative cruise speed in knots, still air (default: 420) */
+  speedKnots?: number;
+  /**
+   * Diversion airports: IATA codes, [longitude, latitude] pairs, or
+   * `{ name, coordinates }`. Defaults to `ETOPS_ALTERNATES`, a global spread
+   * of common oceanic and polar alternates.
+   */
+  alternates?: readonly EtopsAlternateInput[];
+  /** Route origin. With `to`, the route is checked against the limit. */
+  from?: AirportRef;
+  /** Route destination */
+  to?: AirportRef;
+  /** Count the route's own origin and destination as alternates (default: true) */
+  includeEndpoints?: boolean;
+  /**
+   * Which coverage circles to draw: every alternate, only alternates that are
+   * the nearest one somewhere on the route, or none (default: "all")
+   */
+  circles?: "all" | "route" | "none";
+  /** Coverage circle color (default: "#0284c7") */
+  color?: string;
+  /** Opacity of each circle's fill (default: 0.06) */
+  fillOpacity?: number;
+  /** Route color where an alternate is within the limit (default: "#0f172a") */
+  routeColor?: string;
+  /** Route and readout color beyond the limit (default: "#dc2626") */
+  warningColor?: string;
+  /** Route line width in px (default: 3) */
+  routeWidth?: number;
+  /** Draw a dot at each alternate (default: true) */
+  showAlternates?: boolean;
+  /** Label alternates with their code (default: true) */
+  showLabels?: boolean;
+  /** Show the nearest alternate when the pointer moves along the route (default: true) */
+  interactive?: boolean;
+  /**
+   * Pin the diversion readout to a point on the route, 0 to 1. The pointer
+   * overrides it while hovering.
+   */
+  progress?: number;
+  /** Points sampled along the route (default: 256) */
+  samples?: number;
+  /** Vertices per coverage circle (default: 96) */
+  steps?: number;
+  /** Unique identifier for the layer's sources and layers */
+  id?: string;
+  /** Called with the route analysis whenever it changes */
+  onAnalysisChange?: (analysis: EtopsRouteAnalysis) => void;
+};
+
+function resolveEtopsAlternate(
+  input: EtopsAlternateInput,
+): EtopsAlternate | null {
+  if (typeof input === "string") {
+    const coordinates = resolveRef(input);
+    return coordinates ? { name: input.toUpperCase(), coordinates } : null;
+  }
+  if (Array.isArray(input)) {
+    return { name: routeLabel(input as Coordinates), coordinates: input };
+  }
+  return { name: input.name, coordinates: input.coordinates };
+}
+
+export type EtopsRouteAnalysisOptions = {
+  etopsMinutes: number;
+  speedKnots?: number;
+  /** Defaults to `ETOPS_ALTERNATES` */
+  alternates?: readonly EtopsAlternateInput[];
+  /** Count the origin and destination as alternates (default: true) */
+  includeEndpoints?: boolean;
+  /** Points sampled along the route (default: 256) */
+  samples?: number;
+};
+
+/**
+ * Check a great-circle route between two airports against an ETOPS limit
+ * outside React: the same analysis `EtopsLayer` draws.
+ */
+function analyzeEtopsRoute(
+  from: AirportRef,
+  to: AirportRef,
+  {
+    etopsMinutes,
+    speedKnots = ETOPS_DEFAULT_SPEED_KNOTS,
+    alternates = ETOPS_ALTERNATES,
+    includeEndpoints = true,
+    samples = 256,
+  }: EtopsRouteAnalysisOptions,
+): EtopsRouteAnalysis {
+  const fromCoordinates = resolveAirport(from);
+  const toCoordinates = resolveAirport(to);
+  const inputs = includeEndpoints ? [...alternates, from, to] : alternates;
+  const seen = new Set<string>();
+  const resolved: EtopsAlternate[] = [];
+  for (const input of inputs) {
+    const alternate = resolveEtopsAlternate(input);
+    if (!alternate || seen.has(alternate.name)) continue;
+    seen.add(alternate.name);
+    resolved.push(alternate);
+  }
+  return analyzeEtopsPath(
+    sampleGreatCircle(fromCoordinates, toCoordinates, samples),
+    resolved,
+    { etopsMinutes, speedKnots },
+  );
+}
+
+function formatDiversionMinutes(minutes: number) {
+  if (!Number.isFinite(minutes)) return "–";
+  const total = Math.round(minutes);
+  const hours = Math.floor(total / 60);
+  return hours > 0
+    ? `${hours}h ${String(total % 60).padStart(2, "0")}m`
+    : `${total} min`;
+}
+
+/**
+ * ETOPS diversion areas for twin-engine aircraft: a circle around every
+ * alternate airport sized by the approved one-engine flying time, plus an
+ * optional route coloured where it strays beyond that time.
+ */
+function EtopsLayer({
+  etopsMinutes,
+  speedKnots = ETOPS_DEFAULT_SPEED_KNOTS,
+  alternates = ETOPS_ALTERNATES,
+  from,
+  to,
+  includeEndpoints = true,
+  circles = "all",
+  color = "#0284c7",
+  fillOpacity = 0.06,
+  routeColor = "#0f172a",
+  warningColor = "#dc2626",
+  routeWidth = 3,
+  showAlternates = true,
+  showLabels = true,
+  interactive = true,
+  progress,
+  samples = 256,
+  steps = 96,
+  id: propId,
+  onAnalysisChange,
+}: EtopsLayerProps) {
+  const { map, isLoaded } = useMap();
+  const autoId = useId();
+  const id = propId ?? autoId;
+  const sourceId = `etops-source-${id}`;
+  const probeSourceId = `etops-probe-source-${id}`;
+  const fillLayerId = `etops-fill-${id}`;
+  const outlineLayerId = `etops-outline-${id}`;
+  const routeLayerId = `etops-route-${id}`;
+  const hitLayerId = `etops-route-hit-${id}`;
+  const dotLayerId = `etops-alternate-${id}`;
+  const probeCircleLayerId = `etops-probe-circle-${id}`;
+  const probeLineLayerId = `etops-probe-line-${id}`;
+
+  const alternatesSignature = JSON.stringify(alternates);
+  const fromKey = from === undefined ? null : normalizeRefKey(from);
+  const toKey = to === undefined ? null : normalizeRefKey(to);
+
+  const resolvedAlternates = useMemo(() => {
+    const list: EtopsAlternate[] = [];
+    const seen = new Set<string>();
+    const add = (alternate: EtopsAlternate | null) => {
+      if (!alternate || seen.has(alternate.name)) return;
+      seen.add(alternate.name);
+      list.push(alternate);
+    };
+    for (const input of alternates) add(resolveEtopsAlternate(input));
+    if (includeEndpoints) {
+      for (const key of [fromKey, toKey]) {
+        const coordinates = key ? resolveRefKey(key) : null;
+        if (!key || !coordinates) continue;
+        add({
+          name: key.startsWith("code:")
+            ? key.slice(5)
+            : routeLabel(coordinates),
+          coordinates,
+        });
+      }
+    }
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alternatesSignature, includeEndpoints, fromKey, toKey]);
+
+  const analysis = useMemo<EtopsRouteAnalysis | null>(() => {
+    const fromCoordinates = fromKey ? resolveRefKey(fromKey) : null;
+    const toCoordinates = toKey ? resolveRefKey(toKey) : null;
+    if (!fromCoordinates || !toCoordinates) return null;
+    return analyzeEtopsPath(
+      sampleGreatCircle(fromCoordinates, toCoordinates, samples),
+      resolvedAlternates,
+      { etopsMinutes, speedKnots },
+    );
+  }, [fromKey, toKey, samples, resolvedAlternates, etopsMinutes, speedKnots]);
+
+  const onAnalysisChangeRef = useRef(onAnalysisChange);
+  useEffect(() => {
+    onAnalysisChangeRef.current = onAnalysisChange;
+  });
+  useEffect(() => {
+    if (analysis) onAnalysisChangeRef.current?.(analysis);
+  }, [analysis]);
+
+  const radiusKm = getEtopsRadiusKm(etopsMinutes, speedKnots);
+  const circleAlternates = useMemo(() => {
+    if (circles === "none") return [];
+    if (circles === "route" && analysis) return analysis.usedAlternates;
+    return resolvedAlternates;
+  }, [analysis, circles, resolvedAlternates]);
+
+  const data = useMemo<GeoJsonCollection>(() => {
+    const features: GeoJsonFeature[] = [];
+    for (const alternate of circleAlternates) {
+      const circle = geodesicCircleGeometry(
+        alternate.coordinates,
+        radiusKm,
+        steps,
+      );
+      features.push(
+        {
+          type: "Feature",
+          properties: { kind: "area", name: alternate.name },
+          geometry: { type: "MultiPolygon", coordinates: circle.polygons },
+        },
+        {
+          type: "Feature",
+          properties: { kind: "outline", name: alternate.name },
+          geometry: circle.outline,
+        },
+      );
+    }
+
+    if (analysis && analysis.samples.length > 1) {
+      // Split the route into runs that are inside or beyond the limit. Each
+      // run shares its boundary sample with the next so no gap shows.
+      let run: Coordinates[] = [];
+      let runWithin = analysis.samples[0].withinLimit;
+      const pushRun = () => {
+        if (run.length < 2) return;
+        features.push({
+          type: "Feature",
+          properties: { kind: "route", within: runWithin },
+          geometry: coordinatesToGeometry(run),
+        });
+      };
+      for (const sample of analysis.samples) {
+        if (sample.withinLimit !== runWithin) {
+          run.push(sample.coordinates);
+          pushRun();
+          run = [sample.coordinates];
+          runWithin = sample.withinLimit;
+        } else {
+          run.push(sample.coordinates);
+        }
+      }
+      pushRun();
+    }
+
+    if (showAlternates) {
+      const shown = circles === "route" ? circleAlternates : resolvedAlternates;
+      for (const alternate of shown) {
+        features.push({
+          type: "Feature",
+          properties: { kind: "alternate", name: alternate.name },
+          geometry: {
+            type: "Point",
+            coordinates: [
+              normalizeLongitude(alternate.coordinates[0]),
+              alternate.coordinates[1],
+            ],
+          },
+        });
+      }
+    }
+    return { type: "FeatureCollection", features };
+  }, [
+    analysis,
+    circleAlternates,
+    circles,
+    radiusKm,
+    resolvedAlternates,
+    showAlternates,
+    steps,
+  ]);
+
+  const layers = useMemo<OverlayLayer[]>(
+    () => [
+      {
+        id: fillLayerId,
+        source: sourceId,
+        type: "fill",
+        filter: ["==", ["get", "kind"], "area"],
+        // The outline layer draws each circle's edge, so antialiasing only
+        // adds a faint seam where a circle is split at the antimeridian.
+        paint: {
+          "fill-color": color,
+          "fill-opacity": fillOpacity,
+          "fill-antialias": false,
+        },
+      },
+      {
+        id: outlineLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "outline"],
+        paint: {
+          "line-color": color,
+          "line-opacity": 0.45,
+          "line-width": 1,
+        },
+      },
+      {
+        id: routeLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "route"],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["case", ["get", "within"], routeColor, warningColor],
+          "line-width": routeWidth,
+        },
+      },
+      {
+        id: hitLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "route"],
+        paint: {
+          "line-color": "#000000",
+          "line-opacity": 0,
+          "line-width": Math.max(16, routeWidth * 4),
+        },
+      },
+      {
+        id: dotLayerId,
+        source: sourceId,
+        type: "circle",
+        filter: ["==", ["get", "kind"], "alternate"],
+        paint: {
+          "circle-radius": 3,
+          "circle-color": color,
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.25,
+        },
+      },
+    ],
+    [
+      color,
+      dotLayerId,
+      fillLayerId,
+      fillOpacity,
+      hitLayerId,
+      outlineLayerId,
+      routeColor,
+      routeLayerId,
+      routeWidth,
+      sourceId,
+      warningColor,
+    ],
+  );
+  useGeoJsonOverlay(sourceId, data, layers);
+
+  // Pointer probe: the route sample nearest the cursor.
+  const [hoverProgress, setHoverProgress] = useState<number | null>(null);
+  const hasRoute = analysis !== null;
+  const samplesRef = useRef(analysis?.samples ?? []);
+  useEffect(() => {
+    samplesRef.current = analysis?.samples ?? [];
+  }, [analysis]);
+
+  useEffect(() => {
+    if (!map || !isLoaded || !interactive || !hasRoute) return;
+    const onMove = (event: MapLibreGL.MapLayerMouseEvent) => {
+      const cursor: Coordinates = [event.lngLat.lng, event.lngLat.lat];
+      let best: EtopsRouteSample | null = null;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      for (const sample of samplesRef.current) {
+        const distance = greatCircleDistanceKm(cursor, sample.coordinates);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = sample;
+        }
+      }
+      map.getCanvas().style.cursor = "crosshair";
+      setHoverProgress(best ? best.progress : null);
+    };
+    const onLeave = () => {
+      map.getCanvas().style.cursor = "";
+      setHoverProgress(null);
+    };
+    map.on("mousemove", hitLayerId, onMove);
+    map.on("mouseleave", hitLayerId, onLeave);
+    return () => {
+      map.off("mousemove", hitLayerId, onMove);
+      map.off("mouseleave", hitLayerId, onLeave);
+      map.getCanvas().style.cursor = "";
+    };
+  }, [hasRoute, hitLayerId, interactive, isLoaded, map]);
+
+  const probeProgress = hoverProgress ?? progress ?? null;
+  const probe =
+    analysis && probeProgress !== null
+      ? getEtopsSampleAt(analysis, probeProgress)
+      : null;
+
+  const probeData = useMemo<GeoJsonCollection>(() => {
+    if (!probe?.nearest) return EMPTY_COLLECTION;
+    const circle = geodesicCircleGeometry(
+      probe.nearest.coordinates,
+      radiusKm,
+      steps,
+    );
+    return {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { kind: "active" },
+          geometry: circle.outline,
+        },
+        {
+          type: "Feature",
+          properties: { kind: "connector" },
+          geometry: coordinatesToGeometry(
+            sampleGreatCircle(probe.coordinates, probe.nearest.coordinates, 48),
+          ),
+        },
+      ],
+    };
+  }, [probe, radiusKm, steps]);
+
+  const probeColor = probe?.withinLimit === false ? warningColor : routeColor;
+  const probeLayers = useMemo<OverlayLayer[]>(
+    () => [
+      {
+        id: probeCircleLayerId,
+        source: probeSourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "active"],
+        paint: { "line-color": color, "line-width": 2, "line-opacity": 0.9 },
+      },
+      {
+        id: probeLineLayerId,
+        source: probeSourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "connector"],
+        layout: { "line-cap": "round" },
+        paint: {
+          "line-color": probeColor,
+          "line-width": 1.75,
+          "line-dasharray": [2, 1.5],
+        },
+      },
+    ],
+    [color, probeCircleLayerId, probeColor, probeLineLayerId, probeSourceId],
+  );
+  useGeoJsonOverlay(probeSourceId, probeData, probeLayers);
+
+  const labelled =
+    showAlternates && showLabels
+      ? circles === "route" || analysis
+        ? (analysis?.usedAlternates ?? circleAlternates)
+        : resolvedAlternates
+      : [];
+
+  return (
+    <>
+      {labelled.map((alternate) => (
+        <MapMarker
+          key={alternate.name}
+          longitude={normalizeLongitude(alternate.coordinates[0])}
+          latitude={alternate.coordinates[1]}
+        >
+          <MarkerContent className="pointer-events-none">
+            <MarkerLabel
+              position="bottom"
+              className="mt-1.5 font-mono text-[9px] tracking-wide text-slate-600"
+            >
+              {alternate.name}
+            </MarkerLabel>
+          </MarkerContent>
+        </MapMarker>
+      ))}
+      {probe?.nearest ? (
+        <MapMarker
+          longitude={normalizeLongitude(probe.coordinates[0])}
+          latitude={probe.coordinates[1]}
+        >
+          <MarkerContent className="pointer-events-none">
+            <div
+              className="size-3 rounded-full border-2 border-white shadow-md"
+              style={{ backgroundColor: probeColor }}
+            />
+            <MarkerLabel
+              position="top"
+              className="rounded-md border border-black/10 bg-white/95 px-2 py-1 font-mono text-[10px] text-slate-700 shadow-sm"
+            >
+              <span className="font-semibold text-slate-950">
+                {probe.nearest.name}
+              </span>{" "}
+              · {formatDiversionMinutes(probe.diversionMinutes)} ·{" "}
+              {Math.round(probe.diversionKm).toLocaleString("en-US")} km
+              {probe.withinLimit ? null : (
+                <span className="font-semibold" style={{ color: warningColor }}>
+                  {" "}
+                  · over {etopsMinutes} min
+                </span>
+              )}
+            </MarkerLabel>
+          </MarkerContent>
+        </MapMarker>
+      ) : null}
+    </>
+  );
+}
+
 export type AircraftTrailPosition = {
   longitude: number;
   latitude: number;
@@ -2181,6 +2714,8 @@ export {
   FlightRouteLabel,
   FlightNetwork,
   FlightRange,
+  EtopsLayer,
+  analyzeEtopsRoute,
   AircraftTrail,
   FlightFlow,
 };

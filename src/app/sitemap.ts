@@ -14,6 +14,7 @@ const recipeSlugs = [
   "live-flight-tracker",
   "airline-route-map",
   "flight-history-map",
+  "etops-diversion-map",
 ] as const;
 
 /**

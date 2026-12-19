@@ -38,6 +38,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Support for single routes, multiple routes, and multi-leg journeys
 - Controlled live-flight tracking with completed and remaining route segments
 - Weighted flight networks, geodesic range bands, and route annotations
+- ETOPS diversion areas for twin-engine aircraft, with the stretches of a route beyond the limit
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
@@ -66,6 +67,7 @@ Installed files:
 - `components/ui/flight-airports.ts`
 - `components/ui/flight-airports-utils.ts`
 - `components/ui/flight-visualizations.tsx`
+- `components/ui/flight-etops.ts`
 
 ### Satellite
 
@@ -133,6 +135,10 @@ Render a weighted airport network with scalable routes and nodes plus connected-
 ### `FlightRange`
 
 Draw one or more true geodesic distance bands from an airport or coordinate. Use a globe projection for long ranges when geographic shape matters; Mercator intentionally distorts high-latitude circles.
+
+### `EtopsLayer`
+
+Draw the ETOPS area of operation for twin-engine aircraft: a circle around each alternate airport sized by the approved one-engine flying time (`etopsMinutes` of 60, 120, 180 or 330, at `speedKnots`, default 420). Add `from` and `to` and the route turns red wherever the nearest alternate is beyond the limit; hovering it shows the nearest alternate and the diversion time. `analyzeEtopsRoute` returns the same analysis outside React. Distances are still-air great-circle distances, so treat it as a visual approximation, not flight planning.
 
 ### `AircraftTrail`
 
