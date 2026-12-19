@@ -594,7 +594,11 @@ function findSleepWindow(
   let start = best.start;
   while (start > 0 && start > best.start - step && isNight(start - 1)) start--;
   let end = best.end;
-  while (end < durationMinutes && end < best.end + step && isNight(end + 1)) {
+  while (
+    end + 1 <= durationMinutes &&
+    end < best.end + step &&
+    isNight(end + 1)
+  ) {
     end++;
   }
   // `end` is the last night minute; the window closes at the next minute
