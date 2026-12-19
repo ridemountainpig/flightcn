@@ -2,6 +2,7 @@ import {
   AircraftTrail,
   DayNightTerminator,
   WindowViewGuide,
+  EtopsLayer,
   FlightAirport,
   FlightFlow,
   FlightMultiRoute,
@@ -136,6 +137,28 @@ export function windowViewDocsDeparture(utcHour: number) {
   return `2026-12-18T${String(utcHour).padStart(2, "0")}:00:00Z`;
 }
 
+/** Docs playground routes, each with a globe centre that keeps it in view. */
+export const ETOPS_DOCS_ROUTES: Record<
+  "TPE → SFO" | "TPE → LHR" | "SYD → SCL" | "none",
+  { route: { from: string; to: string } | null; center: [number, number] }
+> = {
+  "TPE → SFO": { route: { from: "TPE", to: "SFO" }, center: [-170, 42] },
+  "TPE → LHR": { route: { from: "TPE", to: "LHR" }, center: [70, 50] },
+  "SYD → SCL": { route: { from: "SYD", to: "SCL" }, center: [-150, -45] },
+  none: { route: null, center: [-170, 42] },
+};
+
+export type EtopsLayerPlayground = {
+  route: keyof typeof ETOPS_DOCS_ROUTES;
+  etopsMinutes: number;
+  speedKnots: number;
+  circles: "all" | "route" | "none";
+  fillOpacity: number;
+  showAlternates: boolean;
+  showLabels: boolean;
+  interactive: boolean;
+};
+
 export type AircraftTrailPlayground = {
   color: string;
   altitudePalette: "none" | "aviation" | "warm";
@@ -251,6 +274,7 @@ export type ComponentPreviewArgs =
   | { id: "day-night-terminator"; dayNight: DayNightTerminatorPlayground }
   | { id: "jet-stream-layer"; jetStream: JetStreamLayerPlayground }
   | { id: "window-view-guide"; windowView: WindowViewGuidePlayground }
+  | { id: "etops-layer"; etops: EtopsLayerPlayground }
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
   | { id: "satellite-orbit"; satellite: SatelliteOrbitPlayground }
@@ -472,6 +496,22 @@ export function renderComponentPreview(
           />
         </>
       );
+    case "etops-layer": {
+      const { route } = ETOPS_DOCS_ROUTES[args.etops.route];
+      return (
+        <EtopsLayer
+          from={route?.from}
+          to={route?.to}
+          etopsMinutes={args.etops.etopsMinutes}
+          speedKnots={args.etops.speedKnots}
+          circles={args.etops.circles}
+          fillOpacity={args.etops.fillOpacity}
+          showAlternates={args.etops.showAlternates}
+          showLabels={args.etops.showLabels}
+          interactive={args.etops.interactive}
+        />
+      );
+    }
     case "aircraft-trail":
       return (
         <AircraftTrail
@@ -798,6 +838,28 @@ ${aircraftProps}
     showSightLines={${windowView.showSightLines}}
     panel=${panel}
     compactPanel
+  />
+</Map>`,
+      );
+    }
+    case "etops-layer": {
+      const { etops } = args;
+      const { route, center } = ETOPS_DOCS_ROUTES[etops.route];
+      const routeProps = route
+        ? `\n    from="${route.from}"\n    to="${route.to}"`
+        : "";
+      return withSnippetImports(
+        ["EtopsLayer"],
+        "@/components/ui/flight",
+        `<Map projection={{ type: "globe" }} center={[${center[0]}, ${center[1]}]} zoom={1.5}>
+  <EtopsLayer${routeProps}
+    etopsMinutes={${etops.etopsMinutes}}
+    speedKnots={${etops.speedKnots}}
+    circles="${etops.circles}"
+    fillOpacity={${etops.fillOpacity}}
+    showAlternates={${etops.showAlternates}}
+    showLabels={${etops.showLabels}}
+    interactive={${etops.interactive}}
   />
 </Map>`,
       );

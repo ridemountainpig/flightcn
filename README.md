@@ -38,6 +38,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Support for single routes, multiple routes, and multi-leg journeys
 - Controlled live-flight tracking with completed and remaining route segments
 - Weighted flight networks, geodesic range bands, and route annotations
+- ETOPS diversion areas for twin-engine aircraft, with the stretches of a route beyond the limit
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
 - Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
 - Live jet-stream winds (250 hPa) with outbound and return tailwind, headwind and time difference on a route
@@ -73,6 +74,7 @@ Installed files:
 - `components/ui/flight-wind.ts`
 - `components/ui/flight-window-view.ts`
 - `components/ui/flight-window-view-guide.tsx`
+- `components/ui/flight-etops.ts`
 
 ### Satellite
 
@@ -152,6 +154,10 @@ Draw the jet-stream-level wind from Open-Meteo's public GFS forecast (no API key
 ### `WindowViewGuide`
 
 Tell passengers which window to look out of. Give it the airports and a departure time and it marks sunrise, sunset, landmarks passed in daylight (within 150 km by default) and dark high-latitude stretches where aurora may show, each tagged left or right from its bearing relative to the heading. A panel shows the timeline and recommends seat A or K. `WindowViewTimeline` renders the panel anywhere, and `getRouteWindowView` returns the same data outside React.
+
+### `EtopsLayer`
+
+Draw the ETOPS area of operation for twin-engine aircraft: a circle around each alternate airport sized by the approved one-engine flying time (`etopsMinutes` of 60, 120, 180 or 330, at `speedKnots`, default 420). Add `from` and `to` and the route turns red wherever the nearest alternate is beyond the limit; hovering it shows the nearest alternate and the diversion time. `analyzeEtopsRoute` returns the same analysis outside React. Distances are still-air great-circle distances, so treat it as a visual approximation, not flight planning.
 
 ### `AircraftTrail`
 

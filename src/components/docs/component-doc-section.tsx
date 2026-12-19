@@ -28,6 +28,8 @@ import {
   type DayNightTerminatorPlayground,
   type JetStreamLayerPlayground,
   type WindowViewGuidePlayground,
+  type EtopsLayerPlayground,
+  ETOPS_DOCS_ROUTES,
   type FlightRouteLabelPlayground,
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
@@ -147,6 +149,19 @@ const DEFAULT_WINDOW_VIEW: WindowViewGuidePlayground = {
   showSightLines: true,
   panel: "bottom-left",
 };
+
+const DEFAULT_ETOPS: EtopsLayerPlayground = {
+  route: "TPE → SFO",
+  etopsMinutes: 120,
+  speedKnots: 420,
+  circles: "route",
+  fillOpacity: 0.06,
+  showAlternates: true,
+  showLabels: true,
+  interactive: true,
+};
+
+const ETOPS_MINUTE_OPTIONS = ["60", "120", "180", "330"];
 
 const DEFAULT_AIRCRAFT_TRAIL: AircraftTrailPlayground = {
   color: "#0f172a",
@@ -279,11 +294,14 @@ function DocSectionShell({
   snippet,
   controls,
   previewArgs,
+  mapCenter = component.mapCenter,
 }: {
   component: ComponentDoc;
   snippet: string;
   controls: ControlMap;
   previewArgs: ComponentPreviewArgs;
+  /** Overrides the component's default camera centre */
+  mapCenter?: [number, number];
 }) {
   const zoom = useResponsiveZoom(component.mapZoom);
   const reducedMotion = useReducedMotion();
@@ -306,7 +324,7 @@ function DocSectionShell({
           <Map
             className="h-80 w-full sm:h-96"
             viewport={{
-              center: component.mapCenter,
+              center: mapCenter,
               zoom,
             }}
             onViewportChange={noopViewportChange}
@@ -1322,6 +1340,88 @@ function WindowViewGuideDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function EtopsLayerDocSection({ component }: { component: ComponentDoc }) {
+  const [etops, setEtops] = useState<EtopsLayerPlayground>(DEFAULT_ETOPS);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "etops-layer", etops }),
+    [etops],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      from: {
+        kind: "select",
+        value: etops.route,
+        onChange: (value) =>
+          setEtops((prev) => ({
+            ...prev,
+            route: value as EtopsLayerPlayground["route"],
+          })),
+        options: Object.keys(ETOPS_DOCS_ROUTES),
+      },
+      etopsMinutes: {
+        kind: "select",
+        value: String(etops.etopsMinutes),
+        onChange: (value) =>
+          setEtops((prev) => ({ ...prev, etopsMinutes: Number(value) })),
+        options: ETOPS_MINUTE_OPTIONS,
+      },
+      speedKnots: {
+        kind: "number",
+        value: etops.speedKnots,
+        onChange: (value) =>
+          setEtops((prev) => ({
+            ...prev,
+            speedKnots: Math.round(clampNumber(value, 300, 520)),
+          })),
+        step: 10,
+      },
+      circles: {
+        kind: "select",
+        value: etops.circles,
+        onChange: (value) =>
+          setEtops((prev) => ({
+            ...prev,
+            circles: value as EtopsLayerPlayground["circles"],
+          })),
+        options: ["all", "route", "none"],
+      },
+      fillOpacity: {
+        kind: "number",
+        value: etops.fillOpacity,
+        onChange: (value) =>
+          setEtops((prev) => ({
+            ...prev,
+            fillOpacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.02,
+      },
+      showAlternates: booleanControl(etops.showAlternates, (value) =>
+        setEtops((prev) => ({ ...prev, showAlternates: value })),
+      ),
+      showLabels: {
+        ...booleanControl(etops.showLabels, (value) =>
+          setEtops((prev) => ({ ...prev, showLabels: value })),
+        ),
+        disabled: !etops.showAlternates,
+      },
+      interactive: booleanControl(etops.interactive, (value) =>
+        setEtops((prev) => ({ ...prev, interactive: value })),
+      ),
+    };
+  }, [etops]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+      mapCenter={ETOPS_DOCS_ROUTES[etops.route].center}
+    />
+  );
+}
+
 function AircraftTrailDocSection({ component }: { component: ComponentDoc }) {
   const [trail, setTrail] = useState<AircraftTrailPlayground>(
     DEFAULT_AIRCRAFT_TRAIL,
@@ -1542,6 +1642,8 @@ export function ComponentDocSection({
       return <JetStreamLayerDocSection component={component} />;
     case "window-view-guide":
       return <WindowViewGuideDocSection component={component} />;
+    case "etops-layer":
+      return <EtopsLayerDocSection component={component} />;
     case "aircraft-trail":
       return <AircraftTrailDocSection component={component} />;
     case "flight-flow":

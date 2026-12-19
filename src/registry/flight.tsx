@@ -2463,6 +2463,8 @@ export {
   FlightRouteLabel,
   FlightNetwork,
   FlightRange,
+  EtopsLayer,
+  analyzeEtopsRoute,
   AircraftTrail,
   FlightFlow,
   DayNightTerminator,
@@ -2479,6 +2481,8 @@ export type {
   FlightNetworkProps,
   FlightRangeBand,
   FlightRangeProps,
+  EtopsLayerProps,
+  EtopsRouteAnalysisOptions,
   AircraftTrailAltitudeColorStop,
   AircraftTrailPosition,
   AircraftTrailProps,
@@ -2557,3 +2561,26 @@ export type {
   WindowViewGuideResult,
   WindowViewGuideOptions,
 } from "./flight-window-view";
+export {
+  ETOPS_LEVELS,
+  ETOPS_DEFAULT_SPEED_KNOTS,
+  ETOPS_ALTERNATES,
+  getEtopsRadiusKm,
+  getDiversionMinutes,
+  greatCircleDistanceKm,
+  // flight-wind also exports a sampleGreatCircle (leg midpoints with course),
+  // so this one, which includes the endpoints, gets its own public name.
+  sampleGreatCircle as sampleEtopsGreatCircle,
+  analyzeEtopsPath,
+  getEtopsSampleAt,
+  getEtopsAlternateKey,
+  getEtopsLimitCrossing,
+} from "./flight-etops";
+export type {
+  EtopsAlternateInput,
+  EtopsAlternate,
+  EtopsRouteSample,
+  EtopsExceedance,
+  EtopsRouteAnalysis,
+  EtopsRouteOptions,
+} from "./flight-etops";
