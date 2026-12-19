@@ -1322,7 +1322,7 @@ export function TaipeiLondonDetour() {
       },
       {
         title: "Bring your own airspace",
-        body: "zones also takes GeoJSON: a Polygon or MultiPolygon, a Feature, or a whole FeatureCollection, with the name read from properties.name. Mix them with the built-in ids. Only outer rings count; holes are ignored.\n\nmarginKm pushes each corner of the detour that far off the border, 25 km by default, a little more than the 12-nautical-mile territorial limit. The legs between corners only avoid crossing the border, so they can pass closer.",
+        body: "zones also takes GeoJSON: a Polygon or MultiPolygon, a Feature, or a whole FeatureCollection, with the name read from properties.name. Mix them with the built-in ids. Only outer rings count; holes are ignored.\n\nmarginKm moves each corner of the detour that far outward from its border vertex, 25 km by default, a little more than the 12-nautical-mile territorial limit. The legs between corners only avoid crossing the border, so they can pass closer.",
         code: `import {
   AirspaceAvoidanceLayer,
   type AirspaceZoneInput,

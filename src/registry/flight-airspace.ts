@@ -6,7 +6,7 @@
  * The Earth is a sphere (R = 6371 km). Closed airspace is a set of polygons
  * whose edges are treated as great-circle arcs; holes are ignored. The
  * detour is the shortest path through a visibility graph of the polygons'
- * outward corners, each pushed `marginKm` clear of the border, so it bends
+ * outward corners, each moved `marginKm` outward from the border vertex, so it bends
  * only where it has to. Times and fuel use a constant cruise speed and burn
  * rate in still air: treat the result as a visual approximation, not flight
  * planning.
@@ -33,7 +33,7 @@ export const AIRSPACE_DEFAULT_CRUISE_KNOTS = 480;
  */
 export const AIRSPACE_DEFAULT_FUEL_BURN_KG_PER_HOUR = 6000;
 /**
- * How far each corner of the detour is pushed off a closed border, in km
+ * How far each corner of the detour is moved outward from its border vertex, in km
  * (12 NM ≈ 22 km). Legs between corners only avoid crossing the border.
  */
 export const AIRSPACE_DEFAULT_MARGIN_KM = 25;
@@ -503,7 +503,7 @@ export function isInsideAirspaceZone(
 
 /** Longest edge, in degrees, before an edge is split for the crossing tests. */
 const MAX_EDGE_DEGREES = 2;
-/** Smallest distance a corner is pushed off the border, in km. */
+/** Smallest distance a corner is moved off its border vertex, in km. */
 const MIN_CORNER_OFFSET_KM = 0.5;
 const EDGES_PER_CHUNK = 16;
 
@@ -668,7 +668,7 @@ function outwardCorners(zone: PreparedZone, marginKm: number): Vector[] {
 }
 
 export type AirspaceAvoidanceOptions = {
-  /** How far each corner of the detour is pushed off a closed border, in km (default: 25) */
+  /** How far each corner of the detour is moved outward from its border vertex, in km (default: 25) */
   marginKm?: number;
   /** Cruise speed in still air, in knots, for the time estimate (default: 480) */
   cruiseSpeedKnots?: number;

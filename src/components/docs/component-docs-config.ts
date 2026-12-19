@@ -1925,7 +1925,7 @@ export const componentDocs: readonly ComponentDoc[] = [
         type: "number",
         defaultValue: "25",
         description:
-          "How far each corner of the detour is pushed off a closed border; legs between corners only avoid crossing it",
+          "How far each corner of the detour is moved outward from its border vertex; legs between corners only avoid crossing it",
       },
       {
         name: "cruiseSpeedKnots",

@@ -1975,7 +1975,7 @@ export type AirspaceAvoidanceLayerProps = {
    * (default: ["russia", "ukraine", "belarus"]).
    */
   zones?: readonly AirspaceZoneInput[];
-  /** How far each corner of the detour is pushed off a closed border, in km (default: 25) */
+  /** How far each corner of the detour is moved outward from its border vertex, in km (default: 25) */
   marginKm?: number;
   /** Cruise speed in still air, in knots, for the extra time (default: 480) */
   cruiseSpeedKnots?: number;
