@@ -40,6 +40,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Weighted flight networks, geodesic range bands, and route annotations
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
 - Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
+- Window seat guide: sunrise, sunset, landmarks and aurora per window side, with a recommended seat
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
 - Optional airport labels, hover states, and route animation
@@ -68,6 +69,8 @@ Installed files:
 - `components/ui/flight-airports-utils.ts`
 - `components/ui/flight-visualizations.tsx`
 - `components/ui/flight-sun.ts`
+- `components/ui/flight-window-view.ts`
+- `components/ui/flight-window-view-guide.tsx`
 
 ### Satellite
 
@@ -139,6 +142,10 @@ Draw one or more true geodesic distance bands from an airport or coordinate. Use
 ### `DayNightTerminator`
 
 Shade the night side of the Earth for any moment, with civil, nautical and astronomical twilight bands and the subsolar point. Pair it with `FlightRoute`'s `sunEvents={{ departure, durationMinutes }}` to mark where a flight sees the sun rise or set, with the time after takeoff and which side of the aircraft to look out of. `getRouteSunEvents` returns the same data outside React.
+
+### `WindowViewGuide`
+
+Tell passengers which window to look out of. Give it the airports and a departure time and it marks sunrise, sunset, landmarks passed in daylight (within 150 km by default) and dark high-latitude stretches where aurora may show, each tagged left or right from its bearing relative to the heading. A panel shows the timeline and recommends seat A or K. `WindowViewTimeline` renders the panel anywhere, and `getRouteWindowView` returns the same data outside React.
 
 ### `AircraftTrail`
 

@@ -16,6 +16,7 @@ export type ComponentDoc = {
     | "flight-network"
     | "flight-range"
     | "day-night-terminator"
+    | "window-view-guide"
     | "aircraft-trail"
     | "flight-flow"
     | "satellite-orbit"
@@ -1419,6 +1420,161 @@ export const componentDocs: readonly ComponentDoc[] = [
         type: "number",
         defaultValue: "60000",
         description: "Refresh interval in ms when time is omitted",
+      },
+    ],
+  },
+  {
+    id: "window-view-guide",
+    name: "WindowViewGuide",
+    description:
+      "Which window to look out of on a timed flight. Marks sunrise, sunset, landmarks passed in daylight and aurora stretches along the route, tags each one left or right from its bearing relative to the heading, and recommends a seat side. Visual guidance only: real routings and schedules differ.",
+    snippet: `<Map projection={{ type: "globe" }} center={[-45, 55]} zoom={1.6}>
+  <FlightRoute from="SFO" to="LHR" showAirports />
+  <WindowViewGuide from="SFO" to="LHR" departure="2026-12-18T21:00:00Z" />
+</Map>`,
+    mapCenter: [-45, 55],
+    mapZoom: 1.6,
+    projection: { type: "globe" },
+    props: [
+      {
+        name: "from",
+        type: "string | [number, number]",
+        defaultValue: "-",
+        description: "Origin airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "to",
+        type: "string | [number, number]",
+        defaultValue: "-",
+        description: "Destination airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "departure",
+        type: "Date | string | number",
+        defaultValue: "-",
+        description: "Departure time: a Date, ISO string, or Unix milliseconds",
+      },
+      {
+        name: "durationMinutes",
+        type: "number",
+        defaultValue: "distance ÷ speedKmh",
+        description: "Time in the air, in minutes",
+      },
+      {
+        name: "speedKmh",
+        type: "number",
+        defaultValue: "850",
+        description: "Average speed used to estimate the duration",
+      },
+      {
+        name: "horizon",
+        type: "number",
+        defaultValue: "-0.833",
+        description:
+          "Sun elevation in degrees that counts as sunrise or sunset; about -4 matches cruising altitude",
+      },
+      {
+        name: "landmarks",
+        type: "WindowViewLandmark[]",
+        defaultValue: "WINDOW_VIEW_LANDMARKS",
+        description: "Landmarks to look for; areas take a radiusKm",
+      },
+      {
+        name: "maxLandmarkDistanceKm",
+        type: "number",
+        defaultValue: "150",
+        description: "Only list landmarks within this distance of the route",
+      },
+      {
+        name: "landmarkMinSunElevation",
+        type: "number",
+        defaultValue: "0",
+        description:
+          "Lowest sun elevation at which a landmark counts as visible",
+      },
+      {
+        name: "aurora",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Flag dark stretches at high geomagnetic latitude",
+      },
+      {
+        name: "auroraLatitude",
+        type: "number",
+        defaultValue: "60",
+        description:
+          "Absolute geomagnetic latitude where aurora becomes likely",
+      },
+      {
+        name: "auroraMaxSunElevation",
+        type: "number",
+        defaultValue: "-12",
+        description: "How dark the sky must be for aurora (sun elevation)",
+      },
+      {
+        name: "seatLetters",
+        type: "{ left: string; right: string }",
+        defaultValue: '{ left: "A", right: "K" }',
+        description: "Window seat letters used in the recommendation",
+      },
+      {
+        name: "progress",
+        type: "number",
+        defaultValue: "-",
+        description:
+          "Current flight progress from 0 to 1, drawn on the timeline",
+      },
+      {
+        name: "showMarkers",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Mark each event on the map",
+      },
+      {
+        name: "showLabels",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Label markers with the event, time after takeoff and side",
+      },
+      {
+        name: "showSightLines",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Dashed line to each landmark and a glow on aurora stretches",
+      },
+      {
+        name: "panel",
+        type: '"top-left" | "top-right" | "bottom-left" | "bottom-right" | false',
+        defaultValue: '"bottom-left"',
+        description:
+          "Where to place the timeline panel, or false to render WindowViewTimeline yourself",
+      },
+      {
+        name: "compactPanel",
+        type: "boolean",
+        defaultValue: "false",
+        description: "Hide the event list in the panel",
+      },
+      {
+        name: "panelClassName",
+        type: "string",
+        defaultValue: "-",
+        description: "Additional CSS classes for the panel",
+      },
+      {
+        name: "onGuideChange",
+        type: "(guide: WindowViewGuideResult | null) => void",
+        defaultValue: "-",
+        description:
+          "Called with the computed events, side scores and recommended seat",
+      },
+      {
+        name: "id",
+        type: "string",
+        defaultValue: "auto-generated",
+        description: "Unique identifier for the map layers",
       },
     ],
   },

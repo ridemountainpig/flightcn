@@ -2368,3 +2368,34 @@ export type {
   SunTime,
   FlightSunEventsOptions,
 } from "./flight-sun";
+export {
+  WindowViewGuide,
+  WindowViewTimeline,
+  getRouteWindowView,
+  windowViewEventTitle,
+} from "./flight-window-view-guide";
+export type {
+  WindowViewGuideProps,
+  WindowViewTimelineProps,
+  RouteWindowViewOptions,
+} from "./flight-window-view-guide";
+export {
+  getWindowViewGuide,
+  getGeomagneticLatitude,
+  formatWindowViewTime,
+  WINDOW_VIEW_LANDMARKS,
+  GEOMAGNETIC_NORTH_POLE,
+} from "./flight-window-view";
+export type {
+  WindowSide,
+  WindowViewSide,
+  WindowViewLandmark,
+  WindowViewLandmarkKind,
+  WindowViewEvent,
+  WindowViewSunEvent,
+  WindowViewLandmarkEvent,
+  WindowViewAuroraEvent,
+  WindowViewSideSummary,
+  WindowViewGuideResult,
+  WindowViewGuideOptions,
+} from "./flight-window-view";

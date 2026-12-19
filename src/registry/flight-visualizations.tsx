@@ -34,7 +34,7 @@ type RouteGeometry =
   | { type: "LineString"; coordinates: Coordinates[] }
   | { type: "MultiLineString"; coordinates: Coordinates[][] };
 
-type GeoJsonFeature = {
+export type GeoJsonFeature = {
   type: "Feature";
   properties: Record<string, unknown>;
   geometry:
@@ -44,12 +44,12 @@ type GeoJsonFeature = {
     | { type: "MultiPolygon"; coordinates: Coordinates[][][] };
 };
 
-type GeoJsonCollection = {
+export type GeoJsonCollection = {
   type: "FeatureCollection";
   features: GeoJsonFeature[];
 };
 
-type OverlayLayer = {
+export type OverlayLayer = {
   id: string;
   source: string;
   type: "line" | "circle" | "symbol" | "fill";
@@ -2375,6 +2375,12 @@ function DayNightTerminator({
 export {
   FlightTracker,
   FlightRouteLabel,
+  // Shared with flight-window-view-guide.tsx
+  useGeoJsonOverlay,
+  coordinatesToGeometry,
+  makeArcCoordinates,
+  resolveRef,
+  colorWithAlpha,
   FlightNetwork,
   FlightRange,
   AircraftTrail,
