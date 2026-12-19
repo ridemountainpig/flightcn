@@ -1,8 +1,9 @@
 /**
  * IANA time zone of every airport in the built-in database, grouped by zone
  * to keep the file small. Generated from airport coordinates with
- * @photostructure/tz-lookup; Xinjiang airports use Beijing time, which is
- * what their schedules are published in.
+ * @photostructure/tz-lookup, cross-checked against the OpenFlights airport
+ * table (PPG, BAH, DIL, OEC and LRL corrected by hand). Xinjiang airports
+ * use Beijing time, which is what their schedules are published in.
  */
 // prettier-ignore
 const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
@@ -37,7 +38,7 @@ const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
   "Africa/Kinshasa": "FIH",
   "Africa/Lagos": "ABB ABV BCU ENU ILR KAD KAN LOS MIU PHC SKO",
   "Africa/Libreville": "LBV MVB OCS POG",
-  "Africa/Lome": "LFW",
+  "Africa/Lome": "LFW LRL",
   "Africa/Luanda": "LAD NBJ",
   "Africa/Lubumbashi": "FBM FKI GOM",
   "Africa/Lusaka": "LUN LVI MFU NLA",
@@ -52,7 +53,7 @@ const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
   "Africa/Niamey": "NIM",
   "Africa/Nouakchott": "ATR NDB NKC",
   "Africa/Ouagadougou": "BOY OUA",
-  "Africa/Porto-Novo": "COO LRL",
+  "Africa/Porto-Novo": "COO",
   "Africa/Sao_Tome": "TMS",
   "Africa/Tripoli": "BEN LAQ MJI SRX",
   "Africa/Tunis": "DJE SFA TUN",
@@ -152,6 +153,7 @@ const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
   "Asia/Ashgabat": "ASB BKN CRZ MYP TAZ",
   "Asia/Atyrau": "GUW",
   "Asia/Baghdad": "BGW BSR EBL KIK NJF OSM",
+  "Asia/Bahrain": "BAH",
   "Asia/Baku": "GNJ GYD NAJ",
   "Asia/Bangkok": "BKK CEI CNX DMK HAN HDY HKT HPH KBV USM UTH UTP",
   "Asia/Barnaul": "BAX",
@@ -162,6 +164,7 @@ const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
   "Asia/Colombo": "CMB HRI JAF RML",
   "Asia/Damascus": "ALP DAM",
   "Asia/Dhaka": "CGP DAC ZYL",
+  "Asia/Dili": "DIL OEC",
   "Asia/Dubai": "AAN AUH AZI DWC DXB FJR RKT SHJ",
   "Asia/Dushanbe": "DYU KQT LBD TJU",
   "Asia/Famagusta": "ECN",
@@ -181,7 +184,7 @@ const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
   "Asia/Kuching": "BKI KCH",
   "Asia/Kuwait": "KWI",
   "Asia/Macau": "MFM",
-  "Asia/Makassar": "BDJ BPN DIL DPS LOP MDC OEC UPG",
+  "Asia/Makassar": "BDJ BPN DPS LOP MDC UPG",
   "Asia/Manila": "BCD CEB CGY CRK DRP DVO GES ILO KLO LAO MNL PPS SFS ZAM",
   "Asia/Muscat": "DQM MCT OHS SLL",
   "Asia/Nicosia": "LCA PFO",
@@ -204,7 +207,7 @@ const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
   "Asia/Taipei": "HUN KHH MZG RMQ TNN TPE TSA",
   "Asia/Tashkent": "AZN NMA TAS",
   "Asia/Tbilisi": "BUS KUT TBS",
-  "Asia/Tehran": "ABD AWZ BAH BND GSM IFN IKA KER KIH MHD PYK SYZ THR XBJ ZAH",
+  "Asia/Tehran": "ABD AWZ BND GSM IFN IKA KER KIH MHD PYK SYZ THR XBJ ZAH",
   "Asia/Thimphu": "PBH",
   "Asia/Tokyo": "AOJ CTS DNA FSZ FUK HIJ HKD HND HSG ITM KCZ KIJ KIX KKJ KMI KMJ KMQ KOJ MYJ NGO NGS NRT OKA OKJ SDJ TAK TKS UKB",
   "Asia/Tomsk": "TOF",
@@ -288,7 +291,7 @@ const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
   "Indian/Mauritius": "MRU",
   "Indian/Mayotte": "DZA",
   "Indian/Reunion": "RUN ZSE",
-  "Pacific/Apia": "APW PPG",
+  "Pacific/Apia": "APW",
   "Pacific/Auckland": "AKL CHC WLG ZQN",
   "Pacific/Chuuk": "TKK YAP",
   "Pacific/Easter": "IPC",
@@ -301,6 +304,7 @@ const AIRPORTS_BY_TIME_ZONE: Record<string, string> = {
   "Pacific/Kosrae": "KSA",
   "Pacific/Majuro": "MAJ",
   "Pacific/Noumea": "NOU",
+  "Pacific/Pago_Pago": "PPG",
   "Pacific/Palau": "ROR",
   "Pacific/Port_Moresby": "LAE POM",
   "Pacific/Rarotonga": "RAR",

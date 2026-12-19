@@ -720,7 +720,7 @@ export function FlightHistoryMap() {
         title: "Mark the time zones and the date line",
         body: "Between the two clocks, the strip marks every time zone boundary the great circle crosses, labelled with the new UTC offset, and the International Date Line with the day you gain or lose. Over open ocean these are the nautical time zones, 15° wide, which is the legal time at sea; the two ends use the airports' real time zones.\n\nFlightTimeZoneCrossings puts the same marks on the map and draws the date line, bent around the Aleutians, Kiribati, Samoa and Tonga.",
         code: `<Map center={[180, 35]} zoom={1.4} renderWorldCopies>
-  <FlightTimeZoneCrossings from="TPE" to="LAX" />
+  <FlightTimeZoneCrossings from="TPE" to="LAX" durationMinutes={690} />
   <FlightRoute from="TPE" to="LAX" showAirports showLabel />
 </Map>`,
       },
@@ -741,7 +741,8 @@ export function FlightHistoryMap() {
       {
         title: "Jet lag tips, or your own UI",
         body: "Under the strip are simple tips that follow from the shift: which way to move your bedtime before you fly, when it is night at the destination so you can sleep on board, what to do given the time you land, and roughly how many days it takes to adjust. Hide them with showTips={false}.\n\ngetFlightTimeline returns everything the strip shows as data, so you can build your own itinerary card, translate the tips by their id, or render it on the server.",
-        code: `import { getFlightTimeline } from "@/components/ui/flight";
+        code: `// The helpers module has no "use client", so this also runs on the server.
+import { getFlightTimeline } from "@/components/ui/flight-time-zones";
 
 const timeline = getFlightTimeline("LAX", "TPE", {
   departure: "2026-12-17T23:50",

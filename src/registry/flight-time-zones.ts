@@ -145,7 +145,7 @@ function formatHours(minutes: number) {
 }
 
 const LOCAL_TIME_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
 
 /**
  * Resolve a time input to Unix milliseconds. A string with a date and time
@@ -169,7 +169,16 @@ export function resolveTimeInZone(
   }
 
   const [, year, month, day, hour, minute, second] = match.map(Number);
-  const wall = Date.UTC(year, month - 1, day, hour, minute, second || 0);
+  const milliseconds = match[7] ? Number(match[7].padEnd(3, "0")) : 0;
+  const wall = Date.UTC(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute,
+    second || 0,
+    milliseconds,
+  );
   // Two passes settle the offset, including across a DST change.
   let guess = wall - getUtcOffsetMinutes(timeZone, wall) * MINUTE_MS;
   guess = wall - getUtcOffsetMinutes(timeZone, guess) * MINUTE_MS;
@@ -370,19 +379,30 @@ export function getRouteTimeZoneCrossings(
           [b[0] + shift, b[1]],
         );
         if (t !== null && t > 0) {
-          push("date-line", startProgress + t * step, q[0] > p[0] ? -1 : 1);
+          // The line runs north to south with the "+1 day" side to its
+          // right (west), so the cross product tells which way we crossed.
+          const side =
+            (b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0]);
+          push("date-line", startProgress + t * step, side < 0 ? 1 : -1);
         }
       }
     }
   }
 
   crossings.sort((a, b) => a.progress - b.progress);
+  // Near a pole, longitude sweeps past many boundaries within one sample;
+  // keep only the zone entries where the offset really changes.
+  const changed = crossings.filter(
+    (crossing) =>
+      crossing.kind === "date-line" ||
+      crossing.fromOffsetHours !== crossing.toOffsetHours,
+  );
   // A crossing that lands on a sample point can be found from both sides.
-  return crossings.filter(
+  return changed.filter(
     (crossing, index) =>
       index === 0 ||
-      crossing.kind !== crossings[index - 1].kind ||
-      crossing.progress - crossings[index - 1].progress > 1e-6,
+      crossing.kind !== changed[index - 1].kind ||
+      crossing.progress - changed[index - 1].progress > 1e-6,
   );
 }
 
@@ -447,8 +467,8 @@ export type FlightTimeline = {
   /** Great-circle distance in km */
   distanceKm: number;
   /**
-   * Arrival clock minus departure clock, in minutes, at the respective
-   * moments: -960 means the destination is 16 hours behind.
+   * Destination clock minus origin clock, in minutes, both read at the
+   * moment of landing: -960 means the destination is 16 hours behind.
    */
   timeDifferenceMinutes: number;
   /** Arrival local date minus departure local date, in days (-1, 0, 1, 2) */
@@ -547,12 +567,24 @@ function findSleepWindow(
       current = null;
     }
   }
-  if (!best || best.end - best.start < 90) return null;
+  if (!best) return null;
+  const isNight = (minute: number) => {
+    const { hour } = localTime(departure + minute * MINUTE_MS, timeZone);
+    return hour >= 22 || hour < 7;
+  };
+  // The true edges lie within one sampling step of the sampled ones.
+  let start = best.start;
+  while (start > 0 && start > best.start - step && isNight(start - 1)) start--;
+  let end = best.end;
+  while (end < durationMinutes && end < best.end + step && isNight(end + 1)) {
+    end++;
+  }
+  if (end - start < 90) return null;
   return {
-    startMinutes: best.start,
-    endMinutes: best.end,
-    startClock: clockAt(departure + best.start * MINUTE_MS, timeZone),
-    endClock: clockAt(departure + best.end * MINUTE_MS, timeZone),
+    startMinutes: start,
+    endMinutes: end,
+    startClock: clockAt(departure + start * MINUTE_MS, timeZone),
+    endClock: clockAt(departure + end * MINUTE_MS, timeZone),
   };
 }
 
@@ -617,6 +649,9 @@ function buildTips(timeline: Omit<FlightTimeline, "tips">): JetLagTip[] {
   } else if (arrivalHour >= 12 && arrivalHour < 18) {
     arrival =
       "You land in the afternoon. Stay active, eat dinner at local time and go to bed around 22:00.";
+  } else if (arrivalHour < 5) {
+    arrival =
+      "You land in the middle of the night. Keep the light low and go straight to bed; set an alarm for a normal local wake-up time.";
   } else {
     arrival =
       "You land in the evening. Keep the light low, eat something small and go to bed soon after you arrive.";
@@ -665,7 +700,10 @@ export function getFlightTimeline(
   const departure = localTime(departureTime, fromTimeZone);
   const arrival = localTime(arrivalTime, toTimeZone);
 
-  const timeDifferenceMinutes = arrival.offsetMinutes - departure.offsetMinutes;
+  // Compare both clocks at the same instant (landing), so a DST change
+  // during the flight is not mistaken for a difference between the cities.
+  const timeDifferenceMinutes =
+    arrival.offsetMinutes - getUtcOffsetMinutes(fromTimeZone, arrivalTime);
   // Fold into (-12h, +12h]: a 16-hour delay is an 8-hour advance for the body.
   let bodyClockShiftMinutes = timeDifferenceMinutes;
   while (bodyClockShiftMinutes > 720) bodyClockShiftMinutes -= 1440;

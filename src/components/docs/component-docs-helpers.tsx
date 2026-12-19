@@ -528,6 +528,7 @@ export function buildSnippet(args: ComponentPreviewArgs): string {
   <FlightTimeZoneCrossings
     from="${flight.from}"
     to="${flight.to}"
+    durationMinutes={${flight.durationMinutes}}
     showDateLine={${showDateLine}}
     showZones={${showZones}}
   />
