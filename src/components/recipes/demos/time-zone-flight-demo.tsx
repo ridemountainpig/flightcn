@@ -76,6 +76,7 @@ export function TimeZoneFlightDemo({ className }: { className?: string }) {
       <div className="relative h-64 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-80 lg:h-[380px]">
         <Map
           className="h-full w-full"
+          scrollZoom={false}
           center={[180, 35]}
           zoom={1.4}
           styles={mapStyles}

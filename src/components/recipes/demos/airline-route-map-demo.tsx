@@ -63,6 +63,7 @@ export function AirlineRouteMapDemo({ className }: { className?: string }) {
     >
       <Map
         className="h-full w-full"
+        scrollZoom={false}
         center={[168, 15]}
         zoom={1.55}
         styles={mapStyles}

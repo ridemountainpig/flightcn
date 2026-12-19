@@ -105,7 +105,7 @@ export function HeroRouteDemo() {
         {(["From", "To"] as const).map((label) => (
           <label
             key={label}
-            className={`text-xs font-medium text-slate-600 ${label === "From" ? "order-0" : "order-2"}`}
+            className={`min-w-13 flex-1 text-xs font-medium text-slate-600 sm:flex-none ${label === "From" ? "order-0" : "order-2"}`}
           >
             {label}
             <input
@@ -120,7 +120,7 @@ export function HeroRouteDemo() {
               autoComplete="off"
               spellCheck={false}
               required
-              className="mt-1 block w-20 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-base text-slate-950 uppercase sm:w-24"
+              className="mt-1 block w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 font-mono text-base text-slate-950 uppercase sm:w-24 sm:px-3"
             />
           </label>
         ))}
@@ -132,18 +132,18 @@ export function HeroRouteDemo() {
             setFrom(to);
             setTo(from);
           }}
-          className="pressable order-1 mb-0.5 rounded-lg p-2.5 text-slate-500 hover:bg-slate-100"
+          className="pressable order-1 mb-0.5 shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 sm:p-2.5"
         >
           <ArrowLeftRight size={16} />
         </button>
         <button
-          className="pressable order-3 rounded-lg bg-slate-950 px-3 py-2.5 text-sm font-medium text-white"
+          className="pressable order-3 shrink-0 rounded-lg bg-slate-950 px-3 py-2.5 text-sm font-medium whitespace-nowrap text-white"
           type="submit"
         >
           Fly route
         </button>
         <button
-          className="pressable order-4 rounded-lg border border-slate-200 px-3 py-3 text-sm text-slate-700 hover:bg-slate-100"
+          className="pressable order-4 shrink-0 rounded-lg border border-slate-200 px-3 py-3 text-sm text-slate-700 hover:bg-slate-100"
           type="button"
           onClick={() => setPaused(!paused)}
           aria-label={paused ? "Animate route" : "Stop animation"}

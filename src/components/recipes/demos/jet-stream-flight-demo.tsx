@@ -97,6 +97,7 @@ export function JetStreamFlightDemo({ className }: { className?: string }) {
     >
       <Map
         className="h-full w-full"
+        scrollZoom={false}
         center={[150, 32]}
         zoom={2}
         styles={mapStyles}
@@ -132,6 +133,7 @@ export function JetStreamFlightDemo({ className }: { className?: string }) {
             key={item.label}
             type="button"
             onClick={() => {
+              if (index === routeIndex) return;
               setRouteIndex(index);
               setField(null);
               setFailed(false);

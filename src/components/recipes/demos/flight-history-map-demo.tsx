@@ -86,6 +86,7 @@ export function FlightHistoryMapDemo({ className }: { className?: string }) {
     >
       <Map
         className="h-full w-full"
+        scrollZoom={false}
         center={[178, 34]}
         zoom={1.62}
         styles={mapStyles}

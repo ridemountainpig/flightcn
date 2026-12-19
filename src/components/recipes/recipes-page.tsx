@@ -54,7 +54,7 @@ export function RecipesPage() {
               <section
                 key={recipe.slug}
                 aria-label={recipe.title}
-                className="relative min-w-0 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-orange-600/40 sm:p-7"
+                className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
               >
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                   <div className="min-w-0">
@@ -64,7 +64,7 @@ export function RecipesPage() {
                     <h2 className="mt-3 font-mono text-xl font-medium tracking-tight text-slate-950 sm:text-2xl">
                       <Link
                         href={`/recipes/${recipe.slug}`}
-                        className="after:absolute after:inset-0 after:content-['']"
+                        className="transition-colors hover:text-orange-700"
                       >
                         {recipe.title}
                       </Link>
@@ -73,7 +73,7 @@ export function RecipesPage() {
                       {recipe.description}
                     </p>
                   </div>
-                  <ul className="flex shrink-0 flex-wrap gap-2">
+                  <ul className="flex max-w-full flex-wrap gap-2">
                     {recipe.components.map((component) => (
                       <li
                         key={component.name}
@@ -85,24 +85,24 @@ export function RecipesPage() {
                   </ul>
                 </div>
 
-                <div
-                  aria-hidden="true"
-                  inert
-                  className="pointer-events-none -mx-2 mt-4 sm:mx-0"
-                >
-                  <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-[#d9d8d6] text-sm text-slate-500 sm:h-80">
-                    <Demo className="lg:h-80" />
+                <div className="-mx-2 mt-4 sm:mx-0">
+                  <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-[#d9d8d6] text-sm text-slate-500 sm:h-96 lg:h-[480px]">
+                    <Demo />
                   </DocsMapMountWhenVisible>
                 </div>
 
-                <p className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-orange-700">
+                <Link
+                  href={`/recipes/${recipe.slug}`}
+                  aria-label={`Read the recipe: ${recipe.title}`}
+                  className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-orange-700 hover:text-orange-800"
+                >
                   Read the recipe
                   <ArrowUpRight
                     size={14}
                     className="link-arrow"
                     aria-hidden="true"
                   />
-                </p>
+                </Link>
               </section>
             );
           })}

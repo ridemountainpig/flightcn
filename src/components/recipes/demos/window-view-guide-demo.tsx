@@ -86,6 +86,7 @@ export function WindowViewGuideDemo({ className }: { className?: string }) {
       <div className="relative h-80 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]">
         <Map
           className="h-full w-full"
+          scrollZoom={false}
           center={[130, 35]}
           zoom={2}
           styles={mapStyles}

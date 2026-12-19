@@ -97,6 +97,7 @@ export function DayNightFlightDemo({ className }: { className?: string }) {
     >
       <Map
         className="h-full w-full"
+        scrollZoom={false}
         center={[180, 30]}
         zoom={1.5}
         styles={mapStyles}
