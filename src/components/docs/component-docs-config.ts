@@ -21,6 +21,7 @@ export type ComponentDoc = {
     | "etops-layer"
     | "aircraft-trail"
     | "flight-flow"
+    | "flight-time-zones"
     | "satellite-orbit"
     | "satellite-orbits";
   name: string;
@@ -29,6 +30,8 @@ export type ComponentDoc = {
   mapCenter: [number, number];
   mapZoom: number;
   projection?: { type: "globe" };
+  /** Repeat the world so routes across the date line stay continuous */
+  renderWorldCopies?: boolean;
   props: readonly PropDoc[];
   extra?: {
     title: string;
@@ -2025,6 +2028,157 @@ export const componentDocs: readonly ComponentDoc[] = [
             defaultValue: "-",
             description:
               "Exact aircraft count for this route; overrides weighted distribution",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "flight-time-zones",
+    name: "FlightTimeZoneStrip",
+    description:
+      "Shows a flight's local departure and arrival times, the time difference, every time zone and the date line along the route, the stretch that is night at the destination, and jet lag tips. FlightTimeZoneCrossings marks the same boundaries on the map.",
+    snippet: `<FlightTimeZoneStrip
+  from="TPE"
+  to="LAX"
+  departure="2026-12-17T23:40"
+  durationMinutes={690}
+/>`,
+    mapCenter: [180, 8],
+    mapZoom: 1.3,
+    renderWorldCopies: true,
+    props: [
+      {
+        name: "from",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Departure airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "to",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Arrival airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "departure",
+        type: "Date | string | number",
+        defaultValue: "-",
+        description:
+          'Departure time; a string without an offset, like "2026-12-17T23:40", is local time at the origin',
+      },
+      {
+        name: "durationMinutes",
+        type: "number",
+        defaultValue: "estimated from distance",
+        description: "Time in the air, in minutes",
+      },
+      {
+        name: "fromTimeZone",
+        type: "string",
+        defaultValue: "airport's time zone",
+        description:
+          "IANA time zone of the origin, for coordinates or overrides",
+      },
+      {
+        name: "toTimeZone",
+        type: "string",
+        defaultValue: "airport's time zone",
+        description:
+          "IANA time zone of the destination, for coordinates or overrides",
+      },
+      {
+        name: "progress",
+        type: "number",
+        defaultValue: "-",
+        description:
+          "Flight progress from 0 to 1; shows the aircraft and both local clocks",
+      },
+      {
+        name: "showTips",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Show jet lag tips under the strip",
+      },
+      {
+        name: "showZoneLabels",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Label each time zone boundary with its UTC offset",
+      },
+      {
+        name: "locale",
+        type: "string",
+        defaultValue: '"en-US"',
+        description: "Locale for dates and weekdays",
+      },
+      {
+        name: "hour12",
+        type: "boolean",
+        defaultValue: "false",
+        description: "Use a 12-hour clock",
+      },
+      {
+        name: "className",
+        type: "string",
+        defaultValue: "-",
+        description: "Additional CSS classes for the card",
+      },
+      {
+        name: "onTimelineChange",
+        type: "(timeline: FlightTimeline) => void",
+        defaultValue: "-",
+        description:
+          "Called with the computed times, crossings and tips; getFlightTimeline returns the same outside React",
+      },
+    ],
+    extra: [
+      {
+        title: "FlightTimeZoneCrossings",
+        props: [
+          {
+            name: "from",
+            type: "AirportRef",
+            defaultValue: "-",
+            description:
+              "Departure airport: IATA code or [longitude, latitude]",
+          },
+          {
+            name: "to",
+            type: "AirportRef",
+            defaultValue: "-",
+            description: "Arrival airport: IATA code or [longitude, latitude]",
+          },
+          {
+            name: "durationMinutes",
+            type: "number",
+            defaultValue: "estimated from distance",
+            description: "Time in the air, for the times in marker titles",
+          },
+          {
+            name: "showDateLine",
+            type: "boolean",
+            defaultValue: "true",
+            description: "Draw the International Date Line across the map",
+          },
+          {
+            name: "showZones",
+            type: "boolean",
+            defaultValue: "true",
+            description:
+              "Mark each time zone boundary the route crosses with its new UTC offset",
+          },
+          {
+            name: "dateLineColor",
+            type: "string",
+            defaultValue: '"#d97706"',
+            description: "Color of the date line and its marker",
+          },
+          {
+            name: "id",
+            type: "string",
+            defaultValue: "auto-generated",
+            description: "Unique identifier for the date line layer",
           },
         ],
       },

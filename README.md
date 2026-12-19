@@ -43,6 +43,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
 - Live jet-stream winds (250 hPa) with outbound and return tailwind, headwind and time difference on a route
 - Window seat guide: sunrise, sunset, landmarks and aurora per window side, with a recommended seat
+- Local departure and arrival times, time zones and the date line along a route, and jet lag tips
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
 - Optional airport labels, hover states, and route animation
@@ -75,6 +76,9 @@ Installed files:
 - `components/ui/flight-window-view.ts`
 - `components/ui/flight-window-view-guide.tsx`
 - `components/ui/flight-etops.ts`
+- `components/ui/flight-time-zones.ts`
+- `components/ui/flight-time-zones-data.ts`
+- `components/ui/flight-time-zone-strip.tsx`
 
 ### Satellite
 
@@ -158,6 +162,10 @@ Tell passengers which window to look out of. Give it the airports and a departur
 ### `EtopsLayer`
 
 Draw the ETOPS area of operation for twin-engine aircraft: a circle around each alternate airport sized by the approved one-engine flying time (`etopsMinutes` of 60, 120, 180 or 330, at `speedKnots`, default 420). Add `from` and `to` and the route turns red wherever the nearest alternate is beyond the limit; hovering it shows the nearest alternate and the diversion time. `analyzeEtopsRoute` returns the same analysis outside React. Distances are still-air great-circle distances, so treat it as a visual approximation, not flight planning.
+
+### `FlightTimeZoneStrip`
+
+Answer the passenger's clock questions for one flight: local departure and arrival times with UTC offsets, the time difference and calendar day change, every time zone boundary and the International Date Line along the great circle, the stretch that is night at the destination, and simple jet lag tips. A departure string without an offset is read as local time at the origin, every built-in airport has an IANA time zone, and offsets come from the browser's Intl data, so daylight saving time is handled. `FlightTimeZoneCrossings` marks the same boundaries and the date line on the map, and `getFlightTimeline` returns the data outside React.
 
 ### `AircraftTrail`
 

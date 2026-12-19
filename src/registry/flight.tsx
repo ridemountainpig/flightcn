@@ -2584,3 +2584,27 @@ export type {
   EtopsRouteAnalysis,
   EtopsRouteOptions,
 } from "./flight-etops";
+
+export {
+  FlightTimeZoneStrip,
+  FlightTimeZoneCrossings,
+} from "./flight-time-zone-strip";
+export type {
+  FlightTimeZoneStripProps,
+  FlightTimeZoneCrossingsProps,
+} from "./flight-time-zone-strip";
+export {
+  getFlightTimeline,
+  getRouteTimeZoneCrossings,
+  getAirportTimeZone,
+  describeTimeDifference,
+  INTERNATIONAL_DATE_LINE,
+} from "./flight-time-zones";
+export type {
+  FlightTimeline,
+  FlightTimelineOptions,
+  FlightLocalTime,
+  FlightTimeInput,
+  TimeZoneCrossing,
+  JetLagTip,
+} from "./flight-time-zones";
