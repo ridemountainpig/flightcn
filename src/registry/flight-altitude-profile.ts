@@ -213,38 +213,44 @@ function coordinatesAt(
   const p = clamp01(progress);
   const from = path[0];
   const to = path[path.length - 1];
-  const toVector = ([lng, lat]: Coordinates) => [
+  type Vector = [number, number, number];
+  const toVector = ([lng, lat]: Coordinates): Vector => [
     Math.cos(lat * DEG) * Math.cos(lng * DEG),
     Math.cos(lat * DEG) * Math.sin(lng * DEG),
     Math.sin(lat * DEG),
   ];
-  const a = toVector(from);
-  const b = toVector(to);
-  const angle = Math.acos(
-    Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])),
-  );
+  const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const start = toVector(from);
+  const end = toVector(to);
+  const angle = Math.acos(Math.min(1, Math.max(-1, dot(start, end))));
   const nearest = path[Math.round(p * (path.length - 1))];
-  // Coincident or antipodal ends have no single great circle: follow the
-  // sampled path, which already picked one.
-  if (angle < 1e-9 || Math.PI - angle < 1e-6) {
-    return [
-      sampleSeries(
-        path.map((point) => point[0]),
-        p,
-      ),
-      sampleSeries(
-        path.map((point) => point[1]),
-        p,
-      ),
+  if (angle < 1e-9) return [from[0], from[1]];
+  // Unit vector perpendicular to `start` towards `end`, built the same way
+  // as sampleGreatCircle, including its stable choice of great circle for
+  // (near-)antipodal ends, so this point lies on the sampled path.
+  let toward: Vector = [
+    end[0] - start[0] * dot(start, end),
+    end[1] - start[1] * dot(start, end),
+    end[2] - start[2] * dot(start, end),
+  ];
+  if (Math.sqrt(dot(toward, toward)) < 1e-9) {
+    const reference: Vector =
+      Math.abs(start[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1];
+    const d = dot(start, reference);
+    toward = [
+      reference[0] - start[0] * d,
+      reference[1] - start[1] * d,
+      reference[2] - start[2] * d,
     ];
   }
-  const wa = Math.sin((1 - p) * angle) / Math.sin(angle);
-  const wb = Math.sin(p * angle) / Math.sin(angle);
-  const x = wa * a[0] + wb * b[0];
-  const y = wa * a[1] + wb * b[1];
-  const z = wa * a[2] + wb * b[2];
-  let lng = Math.atan2(y, x) / DEG;
-  const lat = Math.atan2(z, Math.sqrt(x * x + y * y)) / DEG;
+  const size = Math.sqrt(dot(toward, toward));
+  const step = p * angle;
+  const v = [0, 1, 2].map(
+    (axis) =>
+      start[axis] * Math.cos(step) + (toward[axis] / size) * Math.sin(step),
+  );
+  let lng = Math.atan2(v[1], v[0]) / DEG;
+  const lat = Math.atan2(v[2], Math.sqrt(v[0] * v[0] + v[1] * v[1])) / DEG;
   while (lng - nearest[0] > 180) lng -= 360;
   while (lng - nearest[0] < -180) lng += 360;
   return [lng, lat];
