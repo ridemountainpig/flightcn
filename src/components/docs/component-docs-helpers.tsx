@@ -524,24 +524,26 @@ export function buildSnippet(args: ComponentPreviewArgs): string {
       return withSnippetImports(
         ["FlightRoute", "FlightTimeZoneCrossings", "FlightTimeZoneStrip"],
         "@/components/ui/flight",
-        `<Map center={[180, 38]} zoom={1.3} renderWorldCopies>
-  <FlightTimeZoneCrossings
+        `<>
+  <Map center={[180, 38]} zoom={1.3} renderWorldCopies>
+    <FlightTimeZoneCrossings
+      from="${flight.from}"
+      to="${flight.to}"
+      durationMinutes={${flight.durationMinutes}}
+      showDateLine={${showDateLine}}
+      showZones={${showZones}}
+    />
+    <FlightRoute from="${flight.from}" to="${flight.to}" showAirports showLabel />
+  </Map>
+
+  <FlightTimeZoneStrip
     from="${flight.from}"
     to="${flight.to}"
+    departure="${flight.departure}" // local time at ${flight.from}
     durationMinutes={${flight.durationMinutes}}
-    showDateLine={${showDateLine}}
-    showZones={${showZones}}
+    hour12={${hour12}}
   />
-  <FlightRoute from="${flight.from}" to="${flight.to}" showAirports showLabel />
-</Map>
-
-<FlightTimeZoneStrip
-  from="${flight.from}"
-  to="${flight.to}"
-  departure="${flight.departure}" // local time at ${flight.from}
-  durationMinutes={${flight.durationMinutes}}
-  hour12={${hour12}}
-/>`,
+</>`,
       );
     }
     case "flight-airport": {
