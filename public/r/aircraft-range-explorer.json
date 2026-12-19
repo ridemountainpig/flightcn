@@ -3,13 +3,8 @@
   "name": "aircraft-range-explorer",
   "title": "Aircraft Range Explorer",
   "description": "Compare aircraft reach from a departure airport, with labeled 75% and maximum-range boundaries and a live destination count.",
-  "dependencies": [
-    "lucide-react"
-  ],
-  "registryDependencies": [
-    "@flightcn/flight",
-    "https://mapcn.dev/r/map.json"
-  ],
+  "dependencies": ["lucide-react"],
+  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
   "files": [
     {
       "path": "src/registry/blocks/aircraft-range-explorer/aircraft-range-explorer.tsx",

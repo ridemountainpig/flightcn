@@ -3,14 +3,8 @@
   "name": "flight-passport",
   "title": "Flight Passport",
   "description": "Personal flight history from a pasted log: a lifetime route map with travel stats, a year in review, and a replay that flies every trip in order.",
-  "dependencies": [
-    "lucide-react",
-    "maplibre-gl"
-  ],
-  "registryDependencies": [
-    "@flightcn/flight",
-    "https://mapcn.dev/r/map.json"
-  ],
+  "dependencies": ["lucide-react", "maplibre-gl"],
+  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
   "files": [
     {
       "path": "src/registry/blocks/flight-passport/flight-passport.tsx",

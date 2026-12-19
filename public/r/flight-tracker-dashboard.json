@@ -3,13 +3,8 @@
   "name": "flight-tracker-dashboard",
   "title": "Flight Tracker Dashboard",
   "description": "Live flight progress on the map beside an operations card with altitude, speed, remaining distance, and a playback scrubber.",
-  "dependencies": [
-    "lucide-react"
-  ],
-  "registryDependencies": [
-    "@flightcn/flight",
-    "https://mapcn.dev/r/map.json"
-  ],
+  "dependencies": ["lucide-react"],
+  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
   "files": [
     {
       "path": "src/registry/blocks/flight-tracker-dashboard/flight-tracker-dashboard.tsx",

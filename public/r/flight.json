@@ -3,13 +3,8 @@
   "name": "flight",
   "title": "Flight",
   "description": "Composable flight map components for routes, live tracking, weighted networks, geodesic ranges, aircraft trails, traffic flow, a day/night terminator with in-flight sunrise and sunset, live jet-stream winds with tailwind and headwind per route, a window-seat view guide, and a built-in database of 1,100+ airports.",
-  "dependencies": [
-    "@turf/great-circle",
-    "@turf/bearing"
-  ],
-  "registryDependencies": [
-    "https://mapcn.dev/r/map.json"
-  ],
+  "dependencies": ["@turf/great-circle", "@turf/bearing"],
+  "registryDependencies": ["https://mapcn.dev/r/map.json"],
   "files": [
     {
       "path": "src/registry/flight.tsx",

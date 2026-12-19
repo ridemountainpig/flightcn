@@ -3,13 +3,8 @@
   "name": "network-coverage-grid",
   "title": "Network Coverage Grid",
   "description": "Region-filtered airport coverage map above a stats card grid with two-way selection between cards and markers.",
-  "dependencies": [
-    "lucide-react"
-  ],
-  "registryDependencies": [
-    "@flightcn/flight",
-    "https://mapcn.dev/r/map.json"
-  ],
+  "dependencies": ["lucide-react"],
+  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
   "files": [
     {
       "path": "src/registry/blocks/network-coverage-grid/network-coverage-grid.tsx",

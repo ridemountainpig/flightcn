@@ -3,13 +3,8 @@
   "name": "aircraft-trail-replay",
   "title": "Aircraft Trail Replay",
   "description": "Recorded flight track replay with an altitude-graded trail, dashed planned continuation, and a playback scrubber.",
-  "dependencies": [
-    "lucide-react"
-  ],
-  "registryDependencies": [
-    "@flightcn/flight",
-    "https://mapcn.dev/r/map.json"
-  ],
+  "dependencies": ["lucide-react"],
+  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
   "files": [
     {
       "path": "src/registry/blocks/aircraft-trail-replay/aircraft-trail-replay.tsx",

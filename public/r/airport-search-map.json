@@ -3,13 +3,8 @@
   "name": "airport-search-map",
   "title": "Airport Search Map",
   "description": "Searchable panel over the built-in 1,100+ airport database with fly-to markers on selection.",
-  "dependencies": [
-    "lucide-react"
-  ],
-  "registryDependencies": [
-    "@flightcn/flight",
-    "https://mapcn.dev/r/map.json"
-  ],
+  "dependencies": ["lucide-react"],
+  "registryDependencies": ["@flightcn/flight", "https://mapcn.dev/r/map.json"],
   "files": [
     {
       "path": "src/registry/blocks/airport-search-map/airport-search-map.tsx",
