@@ -15,6 +15,9 @@ export type ComponentDoc = {
     | "flight-route-label"
     | "flight-network"
     | "flight-range"
+    | "day-night-terminator"
+    | "jet-stream-layer"
+    | "window-view-guide"
     | "etops-layer"
     | "aircraft-trail"
     | "flight-flow"
@@ -32,6 +35,81 @@ export type ComponentDoc = {
     props: readonly PropDoc[];
   }[];
 };
+
+const flightRouteSunEventsConfigProps = [
+  {
+    name: "departure",
+    type: "Date | string | number",
+    defaultValue: "-",
+    description: "Departure time: a Date, ISO string, or Unix milliseconds",
+  },
+  {
+    name: "durationMinutes",
+    type: "number",
+    defaultValue: "estimated from distance",
+    description: "Time in the air, in minutes",
+  },
+  {
+    name: "horizon",
+    type: "number",
+    defaultValue: "-0.833",
+    description:
+      "Sun elevation in degrees that counts as the horizon; about -4 matches cruising altitude",
+  },
+  {
+    name: "showLabel",
+    type: "boolean",
+    defaultValue: "true",
+    description:
+      "Label each marker with the event, time after takeoff, and window side",
+  },
+  {
+    name: "labelClassName",
+    type: "string",
+    defaultValue: "-",
+    description: "Additional CSS classes for the event label",
+  },
+  {
+    name: "onEventsChange",
+    type: "(events: SunEvent[]) => void",
+    defaultValue: "-",
+    description: "Called with the computed sunrise and sunset events",
+  },
+] as const satisfies readonly PropDoc[];
+
+const flightRouteWindsAloftConfigProps = [
+  {
+    name: "time",
+    type: "Date | string | number",
+    defaultValue: "now",
+    description: "Forecast moment to read the wind for",
+  },
+  {
+    name: "pressureLevel",
+    type: "200 | 250 | 300",
+    defaultValue: "250",
+    description: "Pressure level in hPa; 250 is the core of the jet stream",
+  },
+  {
+    name: "cruiseTas",
+    type: "number",
+    defaultValue: "480",
+    description: "Cruise true airspeed in knots that the times assume",
+  },
+  {
+    name: "samples",
+    type: "number",
+    defaultValue: "10",
+    description: "Points sampled along the route",
+  },
+  {
+    name: "onWindsChange",
+    type: "(winds: RouteWindComparison) => void",
+    defaultValue: "-",
+    description:
+      "Called with the outbound and return tailwind, headwind and times",
+  },
+] as const satisfies readonly PropDoc[];
 
 const flightRouteAnimateConfigProps = [
   {
@@ -315,11 +393,32 @@ export const componentDocs: readonly ComponentDoc[] = [
         defaultValue: '"one-way"',
         description: "Trip type",
       },
+      {
+        name: "sunEvents",
+        type: "FlightRouteSunEventsConfig",
+        defaultValue: "-",
+        description: "Mark where the flight sees the sun rise or set",
+      },
+      {
+        name: "windsAloft",
+        type: "boolean | FlightRouteWindsAloftConfig",
+        defaultValue: "-",
+        description:
+          "Fetch the 250 hPa wind along the route and show the outbound and return tailwind or headwind, with the time difference, in the tooltip",
+      },
     ],
     extra: [
       {
         title: "FlightRouteAnimateConfig",
         props: flightRouteAnimateConfigProps,
+      },
+      {
+        title: "FlightRouteSunEventsConfig",
+        props: flightRouteSunEventsConfigProps,
+      },
+      {
+        title: "FlightRouteWindsAloftConfig",
+        props: flightRouteWindsAloftConfigProps,
       },
     ],
   },
@@ -1307,6 +1406,335 @@ export const componentDocs: readonly ComponentDoc[] = [
             description: "Fill opacity for this band",
           },
         ],
+      },
+    ],
+  },
+  {
+    id: "day-night-terminator",
+    name: "DayNightTerminator",
+    description:
+      "Shades the night side of the Earth for any moment, with twilight bands and the subsolar point. Pair it with FlightRoute's sunEvents to show where a flight meets sunrise or sunset.",
+    snippet: `<Map center={[20, 20]} zoom={1.2}>
+  <DayNightTerminator time="2026-12-17T22:00:00Z" />
+</Map>`,
+    mapCenter: [20, 20],
+    mapZoom: 1.2,
+    props: [
+      {
+        name: "time",
+        type: "Date | string | number",
+        defaultValue: "current time",
+        description: "Moment to draw; when omitted the layer follows the clock",
+      },
+      {
+        name: "id",
+        type: "string",
+        defaultValue: "auto-generated",
+        description: "Unique identifier for the terminator map layers",
+      },
+      {
+        name: "color",
+        type: "string",
+        defaultValue: '"#0b1533"',
+        description: "Night shade color",
+      },
+      {
+        name: "opacity",
+        type: "number",
+        defaultValue: "0.32",
+        description: "Opacity of the darkest part of the night",
+      },
+      {
+        name: "twilight",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Shade civil, nautical and astronomical twilight as bands",
+      },
+      {
+        name: "showLine",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Draw the day/night line",
+      },
+      {
+        name: "showSun",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Mark the point where the sun is directly overhead",
+      },
+      {
+        name: "refreshInterval",
+        type: "number",
+        defaultValue: "60000",
+        description: "Refresh interval in ms when time is omitted",
+      },
+    ],
+  },
+  {
+    id: "jet-stream-layer",
+    name: "JetStreamLayer",
+    description:
+      "Draws the jet-stream-level wind from Open-Meteo's public GFS forecast, with no API key: speed shading plus streamlines that drift with the wind. Pair it with FlightRoute's windsAloft to show why the eastbound leg is faster.",
+    snippet: `<Map center={[175, 35]} zoom={1.8}>
+  <JetStreamLayer bounds={[100, 0, 250, 65]} />
+  <FlightRoute from="TPE" to="SFO" tripType="round-trip" windsAloft />
+</Map>`,
+    mapCenter: [175, 35],
+    mapZoom: 1.8,
+    props: [
+      {
+        name: "bounds",
+        type: "[west, south, east, north]",
+        defaultValue: "whole world",
+        description:
+          "Area to fetch, in degrees; east may pass 180 to cross the date line",
+      },
+      {
+        name: "time",
+        type: "Date | string | number",
+        defaultValue: "now",
+        description: "Forecast moment; the layer reads the nearest hour",
+      },
+      {
+        name: "pressureLevel",
+        type: "200 | 250 | 300",
+        defaultValue: "250",
+        description: "Pressure level in hPa; 250 is about FL340",
+      },
+      {
+        name: "step",
+        type: "number",
+        defaultValue: "about 300 points",
+        description:
+          "Grid spacing in degrees; Open-Meteo counts each point against its free quota",
+      },
+      {
+        name: "field",
+        type: "WindField",
+        defaultValue: "-",
+        description: "A wind field you already have; skips the request",
+      },
+      {
+        name: "showSpeed",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Shade the map by wind speed",
+      },
+      {
+        name: "speedOpacity",
+        type: "number",
+        defaultValue: "0.55",
+        description: "Opacity of the speed shading",
+      },
+      {
+        name: "colorStops",
+        type: "JetStreamColorStop[]",
+        defaultValue: "50 to 200 kt ramp",
+        description: "Speed-to-color ramp: { speed, color, opacity }",
+      },
+      {
+        name: "showStreamlines",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Draw streamlines that drift with the wind",
+      },
+      {
+        name: "streamlineColor",
+        type: "string",
+        defaultValue: '"#0f172a"',
+        description: "Streamline color",
+      },
+      {
+        name: "streamlineOpacity",
+        type: "number",
+        defaultValue: "0.5",
+        description: "Streamline opacity",
+      },
+      {
+        name: "particleCount",
+        type: "number",
+        defaultValue: "900",
+        description: "Number of streamline particles",
+      },
+      {
+        name: "speedFactor",
+        type: "number",
+        defaultValue: "1",
+        description: "Multiplier for how fast the streamlines move",
+      },
+      {
+        name: "animate",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Animate the streamlines; when false or with reduced motion they are drawn still",
+      },
+      {
+        name: "onLoad",
+        type: "(field: WindField) => void",
+        defaultValue: "-",
+        description: "Called with the wind field once it loads",
+      },
+      {
+        name: "onError",
+        type: "(error: Error) => void",
+        defaultValue: "-",
+        description: "Called when the wind field cannot be fetched",
+      },
+    ],
+  },
+  {
+    id: "window-view-guide",
+    name: "WindowViewGuide",
+    description:
+      "Which window to look out of on a timed flight. Marks sunrise, sunset, landmarks passed in daylight and aurora stretches along the route, tags each one left or right from its bearing relative to the heading, and recommends a seat side. Visual guidance only: real routings and schedules differ.",
+    snippet: `<Map projection={{ type: "globe" }} center={[-45, 55]} zoom={1.6}>
+  <FlightRoute from="SFO" to="LHR" showAirports />
+  <WindowViewGuide from="SFO" to="LHR" departure="2026-12-18T21:00:00Z" />
+</Map>`,
+    mapCenter: [-45, 55],
+    mapZoom: 1.6,
+    projection: { type: "globe" },
+    props: [
+      {
+        name: "from",
+        type: "string | [number, number]",
+        defaultValue: "-",
+        description: "Origin airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "to",
+        type: "string | [number, number]",
+        defaultValue: "-",
+        description: "Destination airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "departure",
+        type: "Date | string | number",
+        defaultValue: "-",
+        description: "Departure time: a Date, ISO string, or Unix milliseconds",
+      },
+      {
+        name: "durationMinutes",
+        type: "number",
+        defaultValue: "distance ÷ speedKmh",
+        description: "Time in the air, in minutes",
+      },
+      {
+        name: "speedKmh",
+        type: "number",
+        defaultValue: "850",
+        description: "Average speed used to estimate the duration",
+      },
+      {
+        name: "horizon",
+        type: "number",
+        defaultValue: "-0.833",
+        description:
+          "Sun elevation in degrees that counts as sunrise or sunset; about -4 matches cruising altitude",
+      },
+      {
+        name: "landmarks",
+        type: "WindowViewLandmark[]",
+        defaultValue: "WINDOW_VIEW_LANDMARKS",
+        description: "Landmarks to look for; areas take a radiusKm",
+      },
+      {
+        name: "maxLandmarkDistanceKm",
+        type: "number",
+        defaultValue: "150",
+        description: "Only list landmarks within this distance of the route",
+      },
+      {
+        name: "landmarkMinSunElevation",
+        type: "number",
+        defaultValue: "0",
+        description:
+          "Lowest sun elevation at which a landmark counts as visible",
+      },
+      {
+        name: "aurora",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Flag dark stretches at high geomagnetic latitude",
+      },
+      {
+        name: "auroraLatitude",
+        type: "number",
+        defaultValue: "60",
+        description:
+          "Absolute geomagnetic latitude where aurora becomes likely",
+      },
+      {
+        name: "auroraMaxSunElevation",
+        type: "number",
+        defaultValue: "-12",
+        description: "How dark the sky must be for aurora (sun elevation)",
+      },
+      {
+        name: "seatLetters",
+        type: "{ left: string; right: string }",
+        defaultValue: '{ left: "A", right: "K" }',
+        description: "Window seat letters used in the recommendation",
+      },
+      {
+        name: "progress",
+        type: "number",
+        defaultValue: "-",
+        description:
+          "Current flight progress from 0 to 1, drawn on the timeline",
+      },
+      {
+        name: "showMarkers",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Mark each event on the map",
+      },
+      {
+        name: "showLabels",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Label markers with the event, time after takeoff and side",
+      },
+      {
+        name: "showSightLines",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Dashed line to each landmark and a glow on aurora stretches",
+      },
+      {
+        name: "panel",
+        type: '"top-left" | "top-right" | "bottom-left" | "bottom-right" | false',
+        defaultValue: '"bottom-left"',
+        description:
+          "Where to place the timeline panel, or false to render WindowViewTimeline yourself",
+      },
+      {
+        name: "compactPanel",
+        type: "boolean",
+        defaultValue: "false",
+        description: "Hide the event list in the panel",
+      },
+      {
+        name: "panelClassName",
+        type: "string",
+        defaultValue: "-",
+        description: "Additional CSS classes for the panel",
+      },
+      {
+        name: "onGuideChange",
+        type: "(guide: WindowViewGuideResult | null) => void",
+        defaultValue: "-",
+        description:
+          "Called with the computed events, side scores and recommended seat",
+      },
+      {
+        name: "id",
+        type: "string",
+        defaultValue: "auto-generated",
+        description: "Unique identifier for the map layers",
       },
     ],
   },

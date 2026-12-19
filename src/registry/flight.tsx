@@ -26,6 +26,17 @@ import { cn } from "@/lib/utils";
 
 import { airports, type AirportInfo, type AirportRef } from "./flight-airports";
 import { getAirportInfo, resolveAirport } from "./flight-airports-utils";
+import {
+  getFlightSunEvents,
+  type FlightSunEventsOptions,
+  type SunEvent,
+  type SunTime,
+} from "./flight-sun";
+import {
+  compareRouteWinds,
+  type RouteWindComparison,
+  type WindPressureLevel,
+} from "./flight-wind";
 export type { AirportInfo, AirportRef } from "./flight-airports";
 
 type FlightMapTheme = "light" | "dark";
@@ -554,6 +565,41 @@ type FlightRouteAnimateConfig = {
   onComplete?: () => void;
 };
 
+type FlightRouteSunEventsConfig = {
+  /** Departure time: a Date, ISO string, or Unix milliseconds */
+  departure: SunTime;
+  /**
+   * Time in the air, in minutes. Defaults to the same estimate as the hover
+   * tooltip (great-circle distance at 850 km/h).
+   */
+  durationMinutes?: number;
+  /**
+   * Sun elevation in degrees that counts as the horizon (default: -0.833,
+   * the standard sunrise and sunset). Use about -4 for what passengers see
+   * from cruising altitude.
+   */
+  horizon?: number;
+  /** Show a label with the event and time after departure (default: true) */
+  showLabel?: boolean;
+  /** Additional CSS classes for the event label */
+  labelClassName?: string;
+  /** Called with the computed events whenever they change */
+  onEventsChange?: (events: SunEvent[]) => void;
+};
+
+type FlightRouteWindsAloftConfig = {
+  /** Forecast moment: a Date, ISO string, or Unix milliseconds (default: now) */
+  time?: SunTime;
+  /** Pressure level in hPa (default: 250, the core of the jet stream) */
+  pressureLevel?: WindPressureLevel;
+  /** Cruise true airspeed in knots the times assume (default: 480) */
+  cruiseTas?: number;
+  /** Points sampled along the route (default: 10) */
+  samples?: number;
+  /** Called with the outbound and return comparison once it is loaded */
+  onWindsChange?: (winds: RouteWindComparison) => void;
+};
+
 type FlightRouteProps = {
   /** Origin airport: IATA code or [longitude, latitude] */
   from: AirportRef;
@@ -620,6 +666,18 @@ type FlightRouteProps = {
    *   and animation automatically uses roundTrip mode
    */
   tripType?: "one-way" | "round-trip";
+  /**
+   * Mark where the flight sees the sun rise or set. Pass the departure time
+   * (and optionally the flight duration); each crossing of the horizon along
+   * the route gets a marker.
+   */
+  sunEvents?: FlightRouteSunEventsConfig;
+  /**
+   * Fetch the jet-stream-level wind along the route from Open-Meteo and show
+   * the outbound and return tailwind or headwind, with the estimated time
+   * difference, in the hover tooltip. `true` uses the current forecast.
+   */
+  windsAloft?: boolean | FlightRouteWindsAloftConfig;
 };
 
 /** Resolve lineStyle preset to a dash array value */
@@ -644,7 +702,41 @@ type RouteHoverInfo = {
   estimatedMinutes: number;
   tripType: string;
   isRoundTrip: boolean;
+  fromCode: string;
+  toCode: string;
+  winds?: RouteWindComparison | null;
 };
+
+function formatSignedKnots(knots: number) {
+  const rounded = Math.round(knots);
+  return `${rounded > 0 ? "+" : rounded < 0 ? "\u2212" : ""}${Math.abs(rounded)} kt`;
+}
+
+function windRowHTML(label: string, knots: number, minutes: number) {
+  const kind = knots >= 0 ? "tailwind" : "headwind";
+  const tone = knots >= 0 ? "text-emerald-600" : "text-rose-600";
+  return `<div class="flex items-center justify-between gap-4"><span class="text-muted-foreground">${label}</span><span><span class="${tone}">${formatSignedKnots(knots)}</span> ${kind} &middot; ${formatFlightDuration(Math.round(minutes))}</span></div>`;
+}
+
+/** Tooltip rows for the outbound and return winds aloft */
+function buildWindTooltipHTML(info: RouteHoverInfo) {
+  if (info.winds === undefined) return "";
+  if (info.winds === null) {
+    return `<div class="mt-1.5 border-t border-border pt-1.5 text-muted-foreground">Loading winds aloft&hellip;</div>`;
+  }
+  const { outbound, inbound, differenceMinutes } = info.winds;
+  const difference = Math.round(differenceMinutes);
+  const differenceText =
+    difference === 0
+      ? "about the same"
+      : `${formatFlightDuration(Math.abs(difference))} ${difference > 0 ? "longer" : "shorter"}`;
+  return `<div class="mt-1.5 border-t border-border pt-1.5">
+    <p class="mb-0.5 font-medium">Winds aloft &middot; ${outbound.cruiseTas} kt TAS</p>
+    ${windRowHTML(`${info.fromCode} &rarr; ${info.toCode}`, outbound.meanAlongTrack, outbound.windMinutes)}
+    ${windRowHTML(`${info.toCode} &rarr; ${info.fromCode}`, inbound.meanAlongTrack, inbound.windMinutes)}
+    <div class="flex items-center justify-between gap-4"><span class="text-muted-foreground">Return</span><span class="font-medium">${differenceText}</span></div>
+  </div>`;
+}
 
 /** Build HTML content for the route hover tooltip using Tailwind classes only */
 function buildRouteTooltipHTML(info: RouteHoverInfo): string {
@@ -664,7 +756,219 @@ function buildRouteTooltipHTML(info: RouteHoverInfo): string {
     <div class="flex items-center justify-between gap-4"><span class="text-muted-foreground">Est. Time</span><span>${time}</span></div>
     <div class="flex items-center justify-between gap-4"><span class="text-muted-foreground">Type</span><span>${info.tripType}</span></div>
   </div>
+  ${buildWindTooltipHTML(info)}
 </div>`;
+}
+
+/** Approximate block time at an 850 km/h average cruising speed */
+function estimateFlightMinutes(distanceKm: number) {
+  return Math.round((distanceKm / 850) * 60);
+}
+
+function formatFlightDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours > 0 ? `${hours}h ${rest}m` : `${rest}m`;
+}
+
+type RouteSunEventsOptions = Omit<FlightSunEventsOptions, "durationMinutes"> & {
+  /** Time in the air in minutes (default: estimated from distance) */
+  durationMinutes?: number;
+  /** Points sampled along the great circle (default: 100) */
+  npoints?: number;
+};
+
+/**
+ * Sunrises and sunsets seen on a great-circle flight between two airports,
+ * flown at constant speed from `departure`.
+ */
+function getRouteSunEvents(
+  from: AirportRef,
+  to: AirportRef,
+  { npoints = 100, durationMinutes, ...options }: RouteSunEventsOptions,
+): SunEvent[] {
+  const fromCoords = resolveAirport(from);
+  const toCoords = resolveAirport(to);
+  return getFlightSunEvents(
+    generateArcCoordinates(fromCoords, toCoords, npoints),
+    {
+      ...options,
+      durationMinutes:
+        durationMinutes ??
+        estimateFlightMinutes(haversineDistance(fromCoords, toCoords)),
+    },
+  );
+}
+
+function SunEventGlyph({ type }: { type: SunEvent["type"] }) {
+  // Half sun on a horizon line; the arrow points up for sunrise.
+  return (
+    <svg aria-hidden="true" width={26} height={26} viewBox="0 0 26 26">
+      <circle
+        cx="13"
+        cy="13"
+        r="12"
+        fill="#fff"
+        stroke="#f59e0b"
+        strokeWidth="1.5"
+      />
+      <path d="M7.5 16a5.5 5.5 0 0 1 11 0Z" fill="#f59e0b" />
+      <line
+        x1="5"
+        y1="16.5"
+        x2="21"
+        y2="16.5"
+        stroke="#0f172a"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <path
+        d={
+          type === "sunrise"
+            ? "M13 4.5v4M11 6.5l2-2 2 2"
+            : "M13 4.5v4M11 6.5l2 2 2-2"
+        }
+        fill="none"
+        stroke="#0f172a"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function FlightSunEventMarkers({
+  path,
+  config,
+  fallbackMinutes,
+}: {
+  path: [number, number][];
+  config: FlightRouteSunEventsConfig;
+  fallbackMinutes: number;
+}) {
+  const departureValue =
+    config.departure instanceof Date
+      ? config.departure.getTime()
+      : config.departure;
+  const durationMinutes = config.durationMinutes ?? fallbackMinutes;
+  const { horizon } = config;
+
+  const events = useMemo(() => {
+    try {
+      return getFlightSunEvents(path, {
+        departure: departureValue,
+        durationMinutes,
+        horizon,
+      });
+    } catch (error) {
+      console.warn(error);
+      return [];
+    }
+  }, [path, departureValue, durationMinutes, horizon]);
+
+  const onEventsChangeRef = useRef(config.onEventsChange);
+  useEffect(() => {
+    onEventsChangeRef.current = config.onEventsChange;
+  });
+  useEffect(() => {
+    onEventsChangeRef.current?.(events);
+  }, [events]);
+
+  const showLabel = config.showLabel ?? true;
+
+  return (
+    <>
+      {events.map((event) => (
+        <MapMarker
+          key={`${event.type}-${event.progress.toFixed(4)}`}
+          longitude={event.coordinates[0]}
+          latitude={event.coordinates[1]}
+        >
+          <MarkerContent className="cursor-default">
+            <SunEventGlyph type={event.type} />
+            {showLabel && (
+              <MarkerLabel
+                position="bottom"
+                className={cn(
+                  "rounded-sm bg-white/90 px-1.5 py-0.5 text-slate-900 shadow-sm",
+                  config.labelClassName,
+                )}
+              >
+                {event.type === "sunrise" ? "Sunrise" : "Sunset"} ·{" "}
+                {formatFlightDuration(event.minutesAfterDeparture)} ·{" "}
+                {event.side}
+              </MarkerLabel>
+            )}
+          </MarkerContent>
+        </MapMarker>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Outbound and return winds aloft for a route: undefined when off, null while
+ * loading or after an error.
+ */
+function useRouteWindsAloft(
+  fromCoords: [number, number] | null,
+  toCoords: [number, number] | null,
+  config: boolean | FlightRouteWindsAloftConfig | undefined,
+) {
+  const enabled = !!config;
+  const options = typeof config === "object" ? config : {};
+  const { pressureLevel, cruiseTas, samples } = options;
+  const timeValue =
+    options.time instanceof Date ? options.time.getTime() : options.time;
+  // The forecast is hourly, so only a new hour needs a new request.
+  const hour =
+    timeValue === undefined
+      ? undefined
+      : Math.round(new Date(timeValue).getTime() / 3_600_000);
+  const routeKey =
+    fromCoords && toCoords
+      ? `${fromCoords.join(",")};${toCoords.join(",")}`
+      : "";
+
+  const onWindsChangeRef = useRef(options.onWindsChange);
+  useEffect(() => {
+    onWindsChangeRef.current = options.onWindsChange;
+  });
+
+  const [result, setResult] = useState<{
+    key: string;
+    winds: RouteWindComparison | null;
+  } | null>(null);
+  const requestKey = `${routeKey}|${hour}|${pressureLevel}|${cruiseTas}|${samples}`;
+
+  useEffect(() => {
+    if (!enabled || !routeKey || (hour !== undefined && Number.isNaN(hour)))
+      return;
+    const [a, b] = routeKey
+      .split(";")
+      .map((pair) => pair.split(",").map(Number) as [number, number]);
+    const controller = new AbortController();
+    compareRouteWinds(a, b, {
+      time: hour === undefined ? undefined : new Date(hour * 3_600_000),
+      pressureLevel,
+      cruiseTas,
+      samples,
+      signal: controller.signal,
+    })
+      .then((winds) => {
+        setResult({ key: requestKey, winds });
+        onWindsChangeRef.current?.(winds);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        console.warn("FlightRoute windsAloft:", error);
+      });
+    return () => controller.abort();
+  }, [enabled, routeKey, hour, pressureLevel, cruiseTas, samples, requestKey]);
+
+  if (!enabled) return undefined;
+  return result?.key === requestKey ? result.winds : null;
 }
 
 /** Compute hover info for a flight route */
@@ -686,8 +990,7 @@ function computeRouteHoverInfo(
     : `${toCoords[1].toFixed(2)}\u00b0, ${toCoords[0].toFixed(2)}\u00b0`;
 
   const distanceKm = haversineDistance(fromCoords, toCoords);
-  const avgSpeed = 850; // km/h approximate cruising speed
-  const totalMinutes = Math.round((distanceKm / avgSpeed) * 60);
+  const totalMinutes = estimateFlightMinutes(distanceKm);
   const estimatedHours = Math.floor(totalMinutes / 60);
   const estimatedMinutes = totalMinutes % 60;
 
@@ -701,6 +1004,8 @@ function computeRouteHoverInfo(
     estimatedMinutes,
     tripType: isRoundTrip ? "Round Trip" : "One-way",
     isRoundTrip,
+    fromCode: fromInfo?.code ?? "A",
+    toCode: toInfo?.code ?? "B",
   };
 }
 
@@ -724,6 +1029,8 @@ function FlightRoute({
   animate,
   hoverEffect = true,
   tripType,
+  sunEvents,
+  windsAloft,
 }: FlightRouteProps) {
   const { map, isLoaded } = useMap();
   const flightMapTheme = useFlightMapTheme();
@@ -801,11 +1108,16 @@ function FlightRoute({
     onMouseLeaveRef.current = onMouseLeave;
   });
 
+  const winds = useRouteWindsAloft(fromCoords, toCoords, windsAloft);
+
   // Compute route info for hover tooltip
   const routeInfo = useMemo<RouteHoverInfo | null>(() => {
     if (!fromCoords || !toCoords) return null;
-    return computeRouteHoverInfo(from, to, fromCoords, toCoords, tripType);
-  }, [fromCoords, toCoords, from, to, tripType]);
+    return {
+      ...computeRouteHoverInfo(from, to, fromCoords, toCoords, tripType),
+      winds,
+    };
+  }, [fromCoords, toCoords, from, to, tripType, winds]);
 
   // Store mutable values in refs so the hover effect doesn't need to re-attach
   const widthRef = useRef(width);
@@ -973,10 +1285,27 @@ function FlightRoute({
     };
   }, [isLoaded, map, layerId, interactive]);
 
+  // Depend on whether sun events are on, not on the config object, which is
+  // usually recreated every render.
+  const hasSunEvents = !!sunEvents;
+  const sunPath = useMemo(() => {
+    if (!hasSunEvents || !arcGeometry) return null;
+    return unwrapArcCoordinates(arcGeometry);
+  }, [hasSunEvents, arcGeometry]);
+
   if (!fromCoords || !toCoords) return null;
 
   return (
     <>
+      {sunEvents && sunPath && routeInfo && (
+        <FlightSunEventMarkers
+          path={sunPath}
+          config={sunEvents}
+          fallbackMinutes={
+            routeInfo.estimatedHours * 60 + routeInfo.estimatedMinutes
+          }
+        />
+      )}
       {showAirports && (
         <>
           {typeof from === "string" ? (
@@ -2116,9 +2445,12 @@ export {
   getAirportInfo,
   generateArcGeometry,
   generateArcCoordinates,
+  getRouteSunEvents,
 };
 export type {
   FlightRouteAnimateConfig,
+  FlightRouteSunEventsConfig,
+  FlightRouteWindsAloftConfig,
   FlightRouteProps,
   FlightAirportProps,
   FlightRouteData,
@@ -2135,6 +2467,8 @@ export {
   analyzeEtopsRoute,
   AircraftTrail,
   FlightFlow,
+  DayNightTerminator,
+  JetStreamLayer,
 } from "./flight-visualizations";
 export type {
   FlightTrackerProps,
@@ -2154,7 +2488,79 @@ export type {
   AircraftTrailProps,
   FlightFlowRoute,
   FlightFlowProps,
+  DayNightTerminatorProps,
+  JetStreamLayerProps,
+  JetStreamColorStop,
 } from "./flight-visualizations";
+export {
+  compareRouteWinds,
+  fetchWindsAloft,
+  fetchWindField,
+  sampleWindField,
+  sampleGreatCircle,
+  summarizeRouteWind,
+  windComponents,
+  windVector,
+  DEFAULT_CRUISE_TAS_KNOTS,
+} from "./flight-wind";
+export type {
+  WindField,
+  WindFieldBounds,
+  WindPressureLevel,
+  WindSample,
+  RouteWindSample,
+  RouteWindSummary,
+  RouteWindComparison,
+  FetchWindsAloftOptions,
+  FetchWindFieldOptions,
+  CompareRouteWindsOptions,
+} from "./flight-wind";
+export {
+  getSubsolarPoint,
+  getSunElevation,
+  getSunAzimuth,
+  getTerminatorLine,
+  getFlightSunEvents,
+  SUN_HORIZON_DEGREES,
+} from "./flight-sun";
+export type {
+  SubsolarPoint,
+  SunEvent,
+  SunEventType,
+  SunTime,
+  FlightSunEventsOptions,
+} from "./flight-sun";
+export {
+  WindowViewGuide,
+  WindowViewTimeline,
+  getRouteWindowView,
+  windowViewEventTitle,
+} from "./flight-window-view-guide";
+export type {
+  WindowViewGuideProps,
+  WindowViewTimelineProps,
+  RouteWindowViewOptions,
+} from "./flight-window-view-guide";
+export {
+  getWindowViewGuide,
+  getGeomagneticLatitude,
+  formatWindowViewTime,
+  WINDOW_VIEW_LANDMARKS,
+  GEOMAGNETIC_NORTH_POLE,
+} from "./flight-window-view";
+export type {
+  WindowSide,
+  WindowViewSide,
+  WindowViewLandmark,
+  WindowViewLandmarkKind,
+  WindowViewEvent,
+  WindowViewSunEvent,
+  WindowViewLandmarkEvent,
+  WindowViewAuroraEvent,
+  WindowViewSideSummary,
+  WindowViewGuideResult,
+  WindowViewGuideOptions,
+} from "./flight-window-view";
 export {
   ETOPS_LEVELS,
   ETOPS_DEFAULT_SPEED_KNOTS,
@@ -2162,7 +2568,9 @@ export {
   getEtopsRadiusKm,
   getDiversionMinutes,
   greatCircleDistanceKm,
-  sampleGreatCircle,
+  // flight-wind also exports a sampleGreatCircle (leg midpoints with course),
+  // so this one, which includes the endpoints, gets its own public name.
+  sampleGreatCircle as sampleEtopsGreatCircle,
   analyzeEtopsPath,
   getEtopsSampleAt,
   getEtopsAlternateKey,
