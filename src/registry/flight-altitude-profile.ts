@@ -6,6 +6,7 @@ type Coordinates = [number, number];
 
 export const FEET_PER_METER = 3.28084;
 const KM_PER_NM = 1.852;
+const EARTH_RADIUS_KM = 6371;
 /** Same cruise estimate as the FlightRoute tooltip. */
 const CRUISE_SPEED_KMH = 850;
 /** Ground speed in climb and descent, as a share of cruise speed. */
@@ -184,6 +185,8 @@ function createClock(
 }
 
 function point(
+  from: Coordinates,
+  to: Coordinates,
   progress: number,
   totalKm: number,
   path: readonly Coordinates[],
@@ -193,7 +196,7 @@ function point(
   return {
     progress,
     distanceKm: progress * totalKm,
-    coordinates: coordinatesAt(path, progress),
+    coordinates: coordinatesAt(from, to, path, progress),
     altitudeFt,
   };
 }
@@ -207,12 +210,12 @@ const DEG = Math.PI / 180;
  * the nearest path sample so it lines up with the profile's coordinates.
  */
 function coordinatesAt(
+  from: Coordinates,
+  to: Coordinates,
   path: readonly Coordinates[],
   progress: number,
 ): Coordinates {
   const p = clamp01(progress);
-  const from = path[0];
-  const to = path[path.length - 1];
   type Vector = [number, number, number];
   const toVector = ([lng, lat]: Coordinates): Vector => [
     Math.cos(lat * DEG) * Math.cos(lng * DEG),
@@ -222,7 +225,9 @@ function coordinatesAt(
   const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const start = toVector(from);
   const end = toVector(to);
-  const angle = Math.acos(Math.min(1, Math.max(-1, dot(start, end))));
+  // Same angle and basis as sampleGreatCircle, from the original endpoints,
+  // so near-antipodal routes pick the same great circle as the path.
+  const angle = greatCircleDistanceKm(from, to) / EARTH_RADIUS_KM;
   const nearest = path[Math.round(p * (path.length - 1))];
   if (angle < 1e-9) return [from[0], from[1]];
   // Unit vector perpendicular to `start` towards `end`, built the same way
@@ -421,6 +426,8 @@ export function getFlightAltitudeProfile(
     cruiseAltitudeFt: modelPeakFt ?? Math.max(...altitudes),
     samples,
     topOfClimb: point(
+      from,
+      to,
       tocProgress,
       totalKm,
       path,
@@ -428,6 +435,8 @@ export function getFlightAltitudeProfile(
       modelPeakFt ?? undefined,
     ),
     topOfDescent: point(
+      from,
+      to,
       todProgress,
       totalKm,
       path,
@@ -473,6 +482,8 @@ export function getAltitudeProfileAt(
     progress: p,
     distanceKm,
     coordinates: coordinatesAt(
+      profile.from,
+      profile.to,
       samples.map((sample) => sample.coordinates),
       p,
     ),
