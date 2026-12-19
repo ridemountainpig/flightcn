@@ -8,6 +8,7 @@ import { JetStreamFlightDemo } from "@/components/recipes/demos/jet-stream-fligh
 import { WindowViewGuideDemo } from "@/components/recipes/demos/window-view-guide-demo";
 import { EtopsDiversionDemo } from "@/components/recipes/demos/etops-diversion-demo";
 import { TimeZoneFlightDemo } from "@/components/recipes/demos/time-zone-flight-demo";
+import { AirspaceAvoidanceDemo } from "@/components/recipes/demos/airspace-avoidance-demo";
 
 export type RecipeStep = {
   title: string;
@@ -1266,6 +1267,179 @@ export function EtopsDiversionMap() {
           className="mt-2 w-full"
         />
       </div>
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "airspace-avoidance-map",
+    title:
+      "Compare the Great Circle with the Detour Around Closed Airspace in React",
+    navTitle: "Airspace Detours",
+    description:
+      "Show why a flight can't fly the shortest route. AirspaceAvoidanceLayer draws the ideal great circle, the detour around closed airspace such as Russia and Ukraine, and the extra distance, flying time and fuel.",
+    intro:
+      "Since 2022 most flights between Europe and East Asia can't fly the great circle: Russian, Ukrainian and Belarusian airspace is closed to them, so TPE → LHR swings south over Central Asia and the Caucasus, and HEL → NRT crosses the Arctic to the Bering Strait. AirspaceAvoidanceLayer draws both lines over the closed zones and works out what the detour costs. It finds the shortest way around the polygons on the sphere, in the browser, with no API.",
+    keywords: [
+      "russian airspace closure map",
+      "flight detour map react",
+      "great circle vs actual route",
+      "airspace avoidance route",
+      "closed airspace polygon maplibre",
+      "europe asia flight route detour",
+    ],
+    components: [
+      {
+        name: "AirspaceAvoidanceLayer",
+        href: "/docs/flight#airspace-avoidance-layer",
+      },
+      { name: "FlightAirport", href: "/docs/flight#flight-airport" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: AirspaceAvoidanceDemo,
+    demoNote:
+      "Pick a route and open or close airspace to watch the detour move. Zones are simplified country borders, and time and fuel assume 480 knots and 6 t/h in still air, so this is a visual approximation, not flight planning.",
+    steps: [
+      {
+        title: "Draw the great circle and the detour",
+        body: 'Give the layer an origin and a destination. It draws the closed zones as translucent polygons, the great circle as a dashed line and the shortest route that stays out of every zone as a solid one, with the extra distance, time and fuel on the detour.\n\nWithout zones it closes Russia, Ukraine and Belarus. The built-in zones are "russia", "ukraine", "belarus", "north-korea" and "iran", simplified from Natural Earth borders; AIRSPACE_ZONES has their polygons.',
+        code: `import { Map } from "@/components/ui/map";
+import { AirspaceAvoidanceLayer, FlightAirport } from "@/components/ui/flight";
+
+export function TaipeiLondonDetour() {
+  return (
+    <Map projection={{ type: "globe" }} center={[62, 44]} zoom={1.55}>
+      <AirspaceAvoidanceLayer
+        from="TPE"
+        to="LHR"
+        zones={["russia", "ukraine", "belarus"]}
+      />
+      <FlightAirport code="TPE" />
+      <FlightAirport code="LHR" />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Bring your own airspace",
+        body: "zones also takes GeoJSON: a Polygon or MultiPolygon, a Feature, or a whole FeatureCollection, with the name read from properties.name. Mix them with the built-in ids. Only outer rings count; holes are ignored.\n\nmarginKm keeps the detour that far clear of each border, 25 km by default, a little more than the 12-nautical-mile territorial limit.",
+        code: `import {
+  AirspaceAvoidanceLayer,
+  type AirspaceZoneInput,
+} from "@/components/ui/flight";
+
+const conflictZone: AirspaceZoneInput = {
+  type: "Feature",
+  properties: { name: "Conflict zone" },
+  geometry: {
+    type: "Polygon",
+    coordinates: [[[34, 29], [48, 29], [48, 38], [34, 38], [34, 29]]],
+  },
+};
+
+<AirspaceAvoidanceLayer
+  from="DXB"
+  to="LHR"
+  zones={["russia", "ukraine", conflictZone]}
+  marginKm={40}
+/>`,
+      },
+      {
+        title: "Estimate time and fuel",
+        body: "The extra minutes come from the extra distance at cruiseSpeedKnots, 480 by default, and the fuel from those minutes at fuelBurnKgPerHour, 6,000 kg/h by default, about a 787-9 or A350-900. Set them for your aircraft. CO₂ is 3.16 kg per kg of fuel.",
+        code: `<AirspaceAvoidanceLayer
+  from="HEL"
+  to="NRT"
+  cruiseSpeedKnots={488}
+  fuelBurnKgPerHour={7500} // 777-300ER
+/>`,
+      },
+      {
+        title: "Use the analysis in your own UI",
+        body: "onAnalysisChange hands you the numbers: both distances and flying times, the extra distance, time, fuel and CO₂, the zones the great circle crosses, and the detour's turn points. analyzeAirspaceAvoidance returns the same data outside a map, for a table or a test. Zones that contain the origin or destination are left out, since the flight can't avoid them, and listed in ignoredZones.",
+        code: `import { analyzeAirspaceAvoidance } from "@/components/ui/flight";
+
+const detour = analyzeAirspaceAvoidance("TPE", "LHR");
+detour.greatCircleKm; // 9783
+detour.routeKm; // 10737
+detour.extraMinutes; // 64
+detour.blockedBy.map((zone) => zone.name); // ["Russia"]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  AIRSPACE_ZONES,
+  AirspaceAvoidanceLayer,
+  FlightAirport,
+  formatAirspaceMinutes,
+  type AirspaceAvoidanceAnalysis,
+  type AirspaceZoneId,
+} from "@/components/ui/flight";
+
+const ROUTE = { from: "TPE", to: "LHR" };
+const ZONE_IDS: AirspaceZoneId[] = ["russia", "ukraine", "belarus", "iran"];
+
+export function AirspaceDetourMap() {
+  const [closed, setClosed] = useState<AirspaceZoneId[]>([
+    "russia",
+    "ukraine",
+    "belarus",
+  ]);
+  const [analysis, setAnalysis] = useState<AirspaceAvoidanceAnalysis | null>(
+    null,
+  );
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map projection={{ type: "globe" }} center={[62, 44]} zoom={1.55}>
+        <AirspaceAvoidanceLayer
+          from={ROUTE.from}
+          to={ROUTE.to}
+          zones={closed}
+          onAnalysisChange={setAnalysis}
+        />
+        <FlightAirport code={ROUTE.from} />
+        <FlightAirport code={ROUTE.to} />
+      </Map>
+      <div className="absolute top-3 left-3 flex gap-1.5">
+        {ZONE_IDS.map((zoneId) => (
+          <button
+            key={zoneId}
+            type="button"
+            onClick={() =>
+              setClosed((current) =>
+                current.includes(zoneId)
+                  ? current.filter((item) => item !== zoneId)
+                  : [...current, zoneId],
+              )
+            }
+            className={
+              closed.includes(zoneId)
+                ? "rounded-full bg-red-600 px-2.5 py-1 text-xs text-white"
+                : "rounded-full border bg-white px-2.5 py-1 text-xs"
+            }
+          >
+            {AIRSPACE_ZONES[zoneId].name}
+          </button>
+        ))}
+      </div>
+      {analysis && (
+        <div className="absolute bottom-4 left-4 rounded-lg border bg-white/95 px-3 py-2 font-mono text-xs shadow-sm">
+          <p>
+            Great circle {Math.round(analysis.greatCircleKm).toLocaleString()}{" "}
+            km · flown {Math.round(analysis.routeKm).toLocaleString()} km
+          </p>
+          <p className="font-semibold">
+            +{Math.round(analysis.extraKm).toLocaleString()} km · +
+            {formatAirspaceMinutes(analysis.extraMinutes)} · +
+            {(analysis.extraFuelKg / 1000).toFixed(1)} t fuel
+          </p>
+        </div>
+      )}
     </div>
   );
 }`,

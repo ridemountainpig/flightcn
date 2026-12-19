@@ -50,6 +50,18 @@ import {
   type EtopsRouteAnalysis,
   type EtopsRouteSample,
 } from "./flight-etops";
+import {
+  AIRSPACE_DEFAULT_CRUISE_KNOTS,
+  AIRSPACE_DEFAULT_FUEL_BURN_KG_PER_HOUR,
+  AIRSPACE_DEFAULT_MARGIN_KM,
+  findAirspaceAvoidanceRoute,
+  formatAirspaceMinutes,
+  getAirspaceZoneLabelPoint,
+  getAirspaceZoneRings,
+  resolveAirspaceZones,
+  type AirspaceAvoidanceAnalysis,
+  type AirspaceZoneInput,
+} from "./flight-airspace";
 
 type Coordinates = [number, number];
 type RouteGeometry =
@@ -1951,6 +1963,393 @@ function EtopsLayer({
   );
 }
 
+export type AirspaceAvoidanceLayerProps = {
+  /** Route origin */
+  from: AirportRef;
+  /** Route destination */
+  to: AirportRef;
+  /**
+   * Closed airspace: built-in zone ids ("russia", "ukraine", "belarus",
+   * "north-korea", "iran"), `AirspaceZone` objects, or GeoJSON Polygons,
+   * MultiPolygons, Features and FeatureCollections
+   * (default: ["russia", "ukraine", "belarus"]).
+   */
+  zones?: readonly AirspaceZoneInput[];
+  /** How far the detour stays clear of each closed border, in km (default: 25) */
+  marginKm?: number;
+  /** Cruise speed in still air, in knots, for the extra time (default: 480) */
+  cruiseSpeedKnots?: number;
+  /** Fuel burn in kg per hour, for the extra fuel (default: 6000) */
+  fuelBurnKgPerHour?: number;
+  /** Draw the ideal great circle as a dashed line (default: true) */
+  showGreatCircle?: boolean;
+  /** Fill the closed zones (default: true) */
+  showZones?: boolean;
+  /** Label each closed zone with its name (default: true) */
+  showZoneLabels?: boolean;
+  /** Mark the corners the detour bends around (default: true) */
+  showWaypoints?: boolean;
+  /** Show the extra distance, time and fuel on the detour (default: true) */
+  showSummary?: boolean;
+  /** Detour color (default: "#0f172a") */
+  routeColor?: string;
+  /** Great-circle color (default: "#64748b") */
+  greatCircleColor?: string;
+  /** Closed-zone color (default: "#dc2626") */
+  zoneColor?: string;
+  /** Fill opacity of zones the great circle crosses (default: 0.16) */
+  zoneOpacity?: number;
+  /** Detour line width in px (default: 3) */
+  routeWidth?: number;
+  /** Unique identifier for the layer's sources and layers */
+  id?: string;
+  /** Called with the analysis whenever it changes; null when the route cannot be resolved */
+  onAnalysisChange?: (analysis: AirspaceAvoidanceAnalysis | null) => void;
+};
+
+const DEFAULT_AIRSPACE_ZONES: readonly AirspaceZoneInput[] = [
+  "russia",
+  "ukraine",
+  "belarus",
+];
+
+export type AirspaceAvoidanceAnalysisOptions = {
+  /** Defaults to ["russia", "ukraine", "belarus"] */
+  zones?: readonly AirspaceZoneInput[];
+  marginKm?: number;
+  cruiseSpeedKnots?: number;
+  fuelBurnKgPerHour?: number;
+};
+
+/**
+ * The detour around closed airspace between two airports, outside React:
+ * the same analysis `AirspaceAvoidanceLayer` draws.
+ */
+function analyzeAirspaceAvoidance(
+  from: AirportRef,
+  to: AirportRef,
+  {
+    zones = DEFAULT_AIRSPACE_ZONES,
+    ...options
+  }: AirspaceAvoidanceAnalysisOptions = {},
+): AirspaceAvoidanceAnalysis {
+  return findAirspaceAvoidanceRoute(
+    resolveAirport(from),
+    resolveAirport(to),
+    resolveAirspaceZones(zones),
+    options,
+  );
+}
+
+/**
+ * A zone's border as lines, leaving out edges that run along the
+ * antimeridian, where a dataset cuts a country such as Russia in two.
+ */
+function airspaceOutline(ring: Coordinates[]): Coordinates[][] {
+  const closed = closeRing(ring);
+  const runs: Coordinates[][] = [[]];
+  for (let index = 0; index < closed.length; index += 1) {
+    const point = closed[index];
+    const previous = closed[index - 1];
+    if (
+      previous &&
+      Math.abs(previous[0]) === 180 &&
+      Math.abs(point[0]) === 180
+    ) {
+      runs.push([]);
+    }
+    runs[runs.length - 1].push(point);
+  }
+  return runs.filter((run) => run.length >= 2);
+}
+
+function formatKilometres(km: number) {
+  return `${Math.round(km).toLocaleString("en-US")} km`;
+}
+
+function formatFuelKg(kg: number) {
+  return kg >= 1000
+    ? `${(kg / 1000).toFixed(1)} t`
+    : `${Math.round(kg).toLocaleString("en-US")} kg`;
+}
+
+/**
+ * Closed airspace and the detour around it: the ideal great circle as a
+ * dashed line, the shortest route that stays out of every closed zone as a
+ * solid one, the zones as translucent polygons, and the extra distance, time
+ * and fuel.
+ */
+function AirspaceAvoidanceLayer({
+  from,
+  to,
+  zones = DEFAULT_AIRSPACE_ZONES,
+  marginKm = AIRSPACE_DEFAULT_MARGIN_KM,
+  cruiseSpeedKnots = AIRSPACE_DEFAULT_CRUISE_KNOTS,
+  fuelBurnKgPerHour = AIRSPACE_DEFAULT_FUEL_BURN_KG_PER_HOUR,
+  showGreatCircle = true,
+  showZones = true,
+  showZoneLabels = true,
+  showWaypoints = true,
+  showSummary = true,
+  routeColor = "#0f172a",
+  greatCircleColor = "#64748b",
+  zoneColor = "#dc2626",
+  zoneOpacity = 0.16,
+  routeWidth = 3,
+  id: propId,
+  onAnalysisChange,
+}: AirspaceAvoidanceLayerProps) {
+  const autoId = useId();
+  const id = propId ?? autoId;
+  const sourceId = `airspace-source-${id}`;
+  const zoneFillLayerId = `airspace-zone-fill-${id}`;
+  const zoneOutlineLayerId = `airspace-zone-outline-${id}`;
+  const greatCircleLayerId = `airspace-great-circle-${id}`;
+  const routeLayerId = `airspace-route-${id}`;
+  const waypointLayerId = `airspace-waypoint-${id}`;
+
+  const zonesSignature = JSON.stringify(zones);
+  const resolvedZones = useMemo(
+    () => resolveAirspaceZones(zones),
+    // Inline arrays are compared by content, not identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [zonesSignature],
+  );
+  const fromKey = normalizeRefKey(from);
+  const toKey = normalizeRefKey(to);
+
+  const analysis = useMemo<AirspaceAvoidanceAnalysis | null>(() => {
+    const fromCoordinates = resolveRefKey(fromKey);
+    const toCoordinates = resolveRefKey(toKey);
+    if (!fromCoordinates || !toCoordinates) return null;
+    return findAirspaceAvoidanceRoute(
+      fromCoordinates,
+      toCoordinates,
+      resolvedZones,
+      { marginKm, cruiseSpeedKnots, fuelBurnKgPerHour },
+    );
+  }, [
+    cruiseSpeedKnots,
+    fromKey,
+    fuelBurnKgPerHour,
+    marginKm,
+    resolvedZones,
+    toKey,
+  ]);
+
+  const onAnalysisChangeRef = useRef(onAnalysisChange);
+  useEffect(() => {
+    onAnalysisChangeRef.current = onAnalysisChange;
+  });
+  useEffect(() => {
+    onAnalysisChangeRef.current?.(analysis);
+  }, [analysis]);
+
+  const data = useMemo<GeoJsonCollection>(() => {
+    const features: GeoJsonFeature[] = [];
+    const blockedIds = new Set(analysis?.blockedBy.map((zone) => zone.id));
+    const ignoredIds = new Set(analysis?.ignoredZones.map((zone) => zone.id));
+
+    if (showZones) {
+      for (const zone of resolvedZones) {
+        if (ignoredIds.has(zone.id)) continue;
+        const blocked = blockedIds.has(zone.id);
+        for (const ring of getAirspaceZoneRings(zone)) {
+          for (const part of splitRingAtAntimeridian(ring)) {
+            features.push({
+              type: "Feature",
+              properties: { kind: "zone", name: zone.name, blocked },
+              geometry: { type: "Polygon", coordinates: [part] },
+            });
+          }
+          for (const run of airspaceOutline(ring)) {
+            features.push({
+              type: "Feature",
+              properties: { kind: "zone-outline", name: zone.name, blocked },
+              geometry: coordinatesToGeometry(run),
+            });
+          }
+        }
+      }
+    }
+
+    if (analysis) {
+      const detoured = analysis.waypoints.length > 2;
+      if (showGreatCircle && (detoured || !analysis.feasible)) {
+        features.push({
+          type: "Feature",
+          properties: { kind: "great-circle" },
+          geometry: coordinatesToGeometry(analysis.greatCirclePath),
+        });
+      }
+      if (analysis.feasible) {
+        features.push({
+          type: "Feature",
+          properties: { kind: "route" },
+          geometry: coordinatesToGeometry(analysis.path),
+        });
+      }
+      if (showWaypoints) {
+        for (const waypoint of analysis.waypoints.slice(1, -1)) {
+          features.push({
+            type: "Feature",
+            properties: { kind: "waypoint" },
+            geometry: {
+              type: "Point",
+              coordinates: [normalizeLongitude(waypoint[0]), waypoint[1]],
+            },
+          });
+        }
+      }
+    }
+    return { type: "FeatureCollection", features };
+  }, [analysis, resolvedZones, showGreatCircle, showWaypoints, showZones]);
+
+  const layers = useMemo<OverlayLayer[]>(
+    () => [
+      {
+        id: zoneFillLayerId,
+        source: sourceId,
+        type: "fill",
+        filter: ["==", ["get", "kind"], "zone"],
+        // The outline layer draws the border, so antialiasing would only add
+        // a faint seam where a zone is cut at the antimeridian.
+        paint: {
+          "fill-color": zoneColor,
+          "fill-opacity": [
+            "case",
+            ["get", "blocked"],
+            zoneOpacity,
+            zoneOpacity * 0.5,
+          ],
+          "fill-antialias": false,
+        },
+      },
+      {
+        id: zoneOutlineLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "zone-outline"],
+        layout: { "line-join": "round" },
+        paint: {
+          "line-color": zoneColor,
+          "line-opacity": ["case", ["get", "blocked"], 0.7, 0.35],
+          "line-width": 1,
+        },
+      },
+      {
+        id: greatCircleLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "great-circle"],
+        layout: { "line-cap": "round" },
+        paint: {
+          "line-color": greatCircleColor,
+          "line-width": Math.max(1.5, routeWidth * 0.6),
+          "line-dasharray": [2, 2],
+        },
+      },
+      {
+        id: routeLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "route"],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": routeColor, "line-width": routeWidth },
+      },
+      {
+        id: waypointLayerId,
+        source: sourceId,
+        type: "circle",
+        filter: ["==", ["get", "kind"], "waypoint"],
+        paint: {
+          "circle-radius": 3.5,
+          "circle-color": "#ffffff",
+          "circle-stroke-color": routeColor,
+          "circle-stroke-width": 1.75,
+        },
+      },
+    ],
+    [
+      greatCircleColor,
+      greatCircleLayerId,
+      routeColor,
+      routeLayerId,
+      routeWidth,
+      sourceId,
+      waypointLayerId,
+      zoneColor,
+      zoneFillLayerId,
+      zoneOpacity,
+      zoneOutlineLayerId,
+    ],
+  );
+  useGeoJsonOverlay(sourceId, data, layers);
+
+  const labelledZones =
+    showZones && showZoneLabels
+      ? resolvedZones.filter(
+          (zone) =>
+            !analysis?.ignoredZones.some((ignored) => ignored.id === zone.id),
+        )
+      : [];
+  const summaryPoint =
+    showSummary && analysis && analysis.feasible
+      ? analysis.path[Math.floor(analysis.path.length / 2)]
+      : null;
+
+  return (
+    <>
+      {labelledZones.map((zone) => {
+        const [longitude, latitude] = getAirspaceZoneLabelPoint(zone);
+        return (
+          <MapMarker
+            key={zone.id}
+            longitude={normalizeLongitude(longitude)}
+            latitude={latitude}
+          >
+            <MarkerContent className="pointer-events-none">
+              <span
+                className="font-mono text-[9px] font-semibold tracking-[0.12em] whitespace-nowrap uppercase opacity-80"
+                style={{ color: zoneColor }}
+              >
+                {zone.name}
+              </span>
+            </MarkerContent>
+          </MapMarker>
+        );
+      })}
+      {summaryPoint && analysis ? (
+        <MapMarker
+          longitude={normalizeLongitude(summaryPoint[0])}
+          latitude={summaryPoint[1]}
+        >
+          <MarkerContent className="pointer-events-none">
+            <MarkerLabel
+              position="top"
+              className="rounded-md border border-black/10 bg-white/95 px-2 py-1 font-mono text-[10px] text-slate-700 shadow-sm"
+            >
+              {analysis.waypoints.length > 2 ? (
+                <>
+                  <span className="font-semibold text-slate-950">
+                    +{formatKilometres(analysis.extraKm)}
+                  </span>{" "}
+                  · +{formatAirspaceMinutes(analysis.extraMinutes)} · +
+                  {formatFuelKg(analysis.extraFuelKg)} fuel
+                </>
+              ) : (
+                <span className="font-semibold text-slate-950">
+                  Great circle is clear
+                </span>
+              )}
+            </MarkerLabel>
+          </MarkerContent>
+        </MapMarker>
+      ) : null}
+    </>
+  );
+}
+
 export type AircraftTrailPosition = {
   longitude: number;
   latitude: number;
@@ -3526,6 +3925,8 @@ export {
   FlightRange,
   EtopsLayer,
   analyzeEtopsRoute,
+  AirspaceAvoidanceLayer,
+  analyzeAirspaceAvoidance,
   AircraftTrail,
   FlightFlow,
   DayNightTerminator,

@@ -1,5 +1,6 @@
 import {
   AircraftTrail,
+  AirspaceAvoidanceLayer,
   DayNightTerminator,
   WindowViewGuide,
   EtopsLayer,
@@ -15,6 +16,7 @@ import {
   FlightTimeZoneStrip,
   FlightTracker,
   JetStreamLayer,
+  type AirspaceZoneId,
 } from "@/registry/flight";
 import { SatelliteOrbit, SatelliteOrbits } from "@/registry/satellite-orbit";
 import {
@@ -159,6 +161,37 @@ export type EtopsLayerPlayground = {
   showAlternates: boolean;
   showLabels: boolean;
   interactive: boolean;
+};
+
+/** Docs playground routes, each with a globe centre and zoom that frame the detour. */
+export const AIRSPACE_DOCS_ROUTES: Record<
+  "TPE → LHR" | "HND → LHR" | "HEL → NRT" | "ICN → FRA",
+  { from: string; to: string; center: [number, number]; zoom: number }
+> = {
+  "TPE → LHR": { from: "TPE", to: "LHR", center: [62, 44], zoom: 1.55 },
+  "HND → LHR": { from: "HND", to: "LHR", center: [72, 50], zoom: 1.45 },
+  "HEL → NRT": { from: "HEL", to: "NRT", center: [110, 68], zoom: 1.05 },
+  "ICN → FRA": { from: "ICN", to: "FRA", center: [68, 46], zoom: 1.5 },
+};
+
+/** Zone sets the docs playground offers for `zones`. */
+export const AIRSPACE_DOCS_ZONE_SETS: Record<string, readonly string[]> = {
+  "russia, ukraine, belarus": ["russia", "ukraine", "belarus"],
+  "+ north-korea": ["russia", "ukraine", "belarus", "north-korea"],
+  "+ iran": ["russia", "ukraine", "belarus", "iran"],
+  "russia only": ["russia"],
+  none: [],
+};
+
+export type AirspaceAvoidanceLayerPlayground = {
+  route: keyof typeof AIRSPACE_DOCS_ROUTES;
+  zoneSet: keyof typeof AIRSPACE_DOCS_ZONE_SETS;
+  marginKm: number;
+  zoneOpacity: number;
+  showGreatCircle: boolean;
+  showZoneLabels: boolean;
+  showWaypoints: boolean;
+  showSummary: boolean;
 };
 
 export type AircraftTrailPlayground = {
@@ -309,6 +342,10 @@ export type ComponentPreviewArgs =
   | { id: "jet-stream-layer"; jetStream: JetStreamLayerPlayground }
   | { id: "window-view-guide"; windowView: WindowViewGuidePlayground }
   | { id: "etops-layer"; etops: EtopsLayerPlayground }
+  | {
+      id: "airspace-avoidance-layer";
+      airspace: AirspaceAvoidanceLayerPlayground;
+    }
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
   | { id: "flight-time-zones"; timeZones: FlightTimeZonesPlayground }
@@ -577,6 +614,28 @@ export function renderComponentPreview(
           showLabels={args.etops.showLabels}
           interactive={args.etops.interactive}
         />
+      );
+    }
+    case "airspace-avoidance-layer": {
+      const route = AIRSPACE_DOCS_ROUTES[args.airspace.route];
+      return (
+        <>
+          <AirspaceAvoidanceLayer
+            from={route.from}
+            to={route.to}
+            zones={
+              AIRSPACE_DOCS_ZONE_SETS[args.airspace.zoneSet] as AirspaceZoneId[]
+            }
+            marginKm={args.airspace.marginKm}
+            zoneOpacity={args.airspace.zoneOpacity}
+            showGreatCircle={args.airspace.showGreatCircle}
+            showZoneLabels={args.airspace.showZoneLabels}
+            showWaypoints={args.airspace.showWaypoints}
+            showSummary={args.airspace.showSummary}
+          />
+          <FlightAirport code={route.from} />
+          <FlightAirport code={route.to} />
+        </>
       );
     }
     case "aircraft-trail":
@@ -956,6 +1015,32 @@ ${aircraftProps}
     showLabels={${etops.showLabels}}
     interactive={${etops.interactive}}
   />
+</Map>`,
+      );
+    }
+    case "airspace-avoidance-layer": {
+      const { airspace } = args;
+      const route = AIRSPACE_DOCS_ROUTES[airspace.route];
+      const zones = AIRSPACE_DOCS_ZONE_SETS[airspace.zoneSet]
+        .map((zone) => `"${zone}"`)
+        .join(", ");
+      return withSnippetImports(
+        ["AirspaceAvoidanceLayer", "FlightAirport"],
+        "@/components/ui/flight",
+        `<Map projection={{ type: "globe" }} center={[${route.center[0]}, ${route.center[1]}]} zoom={${route.zoom}}>
+  <AirspaceAvoidanceLayer
+    from="${route.from}"
+    to="${route.to}"
+    zones={[${zones}]}
+    marginKm={${airspace.marginKm}}
+    zoneOpacity={${airspace.zoneOpacity}}
+    showGreatCircle={${airspace.showGreatCircle}}
+    showZoneLabels={${airspace.showZoneLabels}}
+    showWaypoints={${airspace.showWaypoints}}
+    showSummary={${airspace.showSummary}}
+  />
+  <FlightAirport code="${route.from}" />
+  <FlightAirport code="${route.to}" />
 </Map>`,
       );
     }

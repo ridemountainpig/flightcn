@@ -39,6 +39,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Controlled live-flight tracking with completed and remaining route segments
 - Weighted flight networks, geodesic range bands, and route annotations
 - ETOPS diversion areas for twin-engine aircraft, with the stretches of a route beyond the limit
+- Great circle vs. detour around closed airspace, with the extra distance, flying time and fuel
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
 - Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
 - Live jet-stream winds (250 hPa) with outbound and return tailwind, headwind and time difference on a route
@@ -50,7 +51,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Built-in airport registry with `code`, `name`, `city`, `country`, `latitude`, and `longitude`
 - 12 prebuilt blocks — dashboards, route pickers, traffic flows, and orbit trackers — installable with one shadcn command
 - Interactive [playground](https://flightcn.yencheng.dev/playground) for composing visualizations and copying the generated React code
-- Step-by-step [recipes](https://flightcn.yencheng.dev/recipes) — live flight tracker, airline route map, flight history map, day and night flight map, jet stream, window seat guide, ETOPS diversion map and flight time zones, each with a demo and full code
+- Step-by-step [recipes](https://flightcn.yencheng.dev/recipes) — live flight tracker, airline route map, flight history map, day and night flight map, jet stream, window seat guide, ETOPS diversion map, airspace detours and flight time zones, each with a demo and full code
 - A free [flight passport](https://flightcn.yencheng.dev/passport) — paste your flights to get a lifetime map, travel stats, and a year in review you can share
 
 ## Install
@@ -76,6 +77,7 @@ Installed files:
 - `components/ui/flight-window-view.ts`
 - `components/ui/flight-window-view-guide.tsx`
 - `components/ui/flight-etops.ts`
+- `components/ui/flight-airspace.ts`
 - `components/ui/flight-time-zones.ts`
 - `components/ui/flight-time-zones-data.ts`
 - `components/ui/flight-time-zone-strip.tsx`
@@ -163,6 +165,10 @@ Tell passengers which window to look out of. Give it the airports and a departur
 
 Draw the ETOPS area of operation for twin-engine aircraft: a circle around each alternate airport sized by the approved one-engine flying time (`etopsMinutes` of 60, 120, 180 or 330, at `speedKnots`, default 420). Add `from` and `to` and the route turns red wherever the nearest alternate is beyond the limit; hovering it shows the nearest alternate and the diversion time. `analyzeEtopsRoute` returns the same analysis outside React. Distances are still-air great-circle distances, so treat it as a visual approximation, not flight planning.
 
+### `AirspaceAvoidanceLayer`
+
+Show why a flight can't fly the shortest route. Give it `from` and `to` and it draws the closed airspace as translucent polygons, the ideal great circle as a dashed line and the shortest route that stays out of every zone as a solid one, with the extra distance, flying time and fuel. Built-in sample zones cover Russia, Ukraine, Belarus, North Korea and Iran (simplified Natural Earth borders); pass `zones` your own GeoJSON Polygons, MultiPolygons, Features or FeatureCollections. Time and fuel use `cruiseSpeedKnots` (default 480) and `fuelBurnKgPerHour` (default 6000) in still air. `analyzeAirspaceAvoidance` returns the same analysis outside React. Treat it as a visual approximation, not flight planning.
+
 ### `FlightTimeZoneStrip`
 
 Answer the passenger's clock questions for one flight: local departure and arrival times with UTC offsets, the time difference and calendar day change, every time zone boundary and the International Date Line along the great circle, the stretch that is night at the destination, and simple jet lag tips. A departure string without an offset is read as local time at the origin, every built-in airport has an IANA time zone, and offsets come from the browser's Intl data, so daylight saving time is handled. `FlightTimeZoneCrossings` marks the same boundaries and the date line on the map, and `getFlightTimeline` returns the data outside React.
@@ -219,6 +225,7 @@ Step-by-step guides for the things people actually build with flightcn — each 
 - [How to show the jet stream and tailwinds on a flight map](https://flightcn.yencheng.dev/recipes/jet-stream-flight-map) — live 250 hPa winds with `JetStreamLayer`, plus outbound and return tailwind or headwind and the time difference from `windsAloft`
 - [How to build a window seat guide](https://flightcn.yencheng.dev/recipes/window-seat-guide) — `WindowViewGuide` marks sunrise, sunset, landmarks and aurora per window side and recommends seat A or K
 - [How to draw ETOPS diversion areas](https://flightcn.yencheng.dev/recipes/etops-diversion-map) — `EtopsLayer` draws ETOPS 60 to 330-minute circles around alternates and flags the stretches of a route beyond the limit
+- [How to compare the great circle with the detour around closed airspace](https://flightcn.yencheng.dev/recipes/airspace-avoidance-map) — `AirspaceAvoidanceLayer` draws the great circle, the detour around closed airspace such as Russia and Ukraine, and the extra distance, time and fuel
 - [How to show local arrival time and jet lag tips](https://flightcn.yencheng.dev/recipes/flight-time-zones) — `FlightTimeZoneStrip` shows local departure and arrival times, time zones and the date line along the route, and jet lag tips
 
 ## Playground
