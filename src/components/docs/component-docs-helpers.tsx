@@ -82,12 +82,16 @@ export type FlightRangePlayground = {
   steps: number;
 };
 
-export const ETOPS_DOCS_ROUTES = {
-  "TPE → SFO": { from: "TPE", to: "SFO" },
-  "TPE → LHR": { from: "TPE", to: "LHR" },
-  "SYD → SCL": { from: "SYD", to: "SCL" },
-  none: null,
-} as const;
+/** Docs playground routes, each with a globe centre that keeps it in view. */
+export const ETOPS_DOCS_ROUTES: Record<
+  "TPE → SFO" | "TPE → LHR" | "SYD → SCL" | "none",
+  { route: { from: string; to: string } | null; center: [number, number] }
+> = {
+  "TPE → SFO": { route: { from: "TPE", to: "SFO" }, center: [-170, 42] },
+  "TPE → LHR": { route: { from: "TPE", to: "LHR" }, center: [70, 50] },
+  "SYD → SCL": { route: { from: "SYD", to: "SCL" }, center: [-150, -45] },
+  none: { route: null, center: [-170, 42] },
+};
 
 export type EtopsLayerPlayground = {
   route: keyof typeof ETOPS_DOCS_ROUTES;
@@ -377,7 +381,7 @@ export function renderComponentPreview(
         />
       );
     case "etops-layer": {
-      const route = ETOPS_DOCS_ROUTES[args.etops.route];
+      const { route } = ETOPS_DOCS_ROUTES[args.etops.route];
       return (
         <EtopsLayer
           from={route?.from}
@@ -659,14 +663,14 @@ ${aircraftProps}
     }
     case "etops-layer": {
       const { etops } = args;
-      const route = ETOPS_DOCS_ROUTES[etops.route];
+      const { route, center } = ETOPS_DOCS_ROUTES[etops.route];
       const routeProps = route
         ? `\n    from="${route.from}"\n    to="${route.to}"`
         : "";
       return withSnippetImports(
         ["EtopsLayer"],
         "@/components/ui/flight",
-        `<Map projection={{ type: "globe" }} center={[-170, 42]} zoom={1.5}>
+        `<Map projection={{ type: "globe" }} center={[${center[0]}, ${center[1]}]} zoom={1.5}>
   <EtopsLayer${routeProps}
     etopsMinutes={${etops.etopsMinutes}}
     speedKnots={${etops.speedKnots}}

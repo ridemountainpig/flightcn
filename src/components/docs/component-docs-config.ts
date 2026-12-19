@@ -1446,10 +1446,10 @@ export const componentDocs: readonly ComponentDoc[] = [
       },
       {
         name: "onAnalysisChange",
-        type: "(analysis: EtopsRouteAnalysis) => void",
+        type: "(analysis: EtopsRouteAnalysis | null) => void",
         defaultValue: "-",
         description:
-          "Called with the route analysis: samples, stretches beyond the limit, and the worst point",
+          "Called with the route analysis (samples, stretches beyond the limit, worst point), or null when the route is removed",
       },
     ],
   },

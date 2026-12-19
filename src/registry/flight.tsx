@@ -2165,6 +2165,8 @@ export {
   sampleGreatCircle,
   analyzeEtopsPath,
   getEtopsSampleAt,
+  getEtopsAlternateKey,
+  getEtopsLimitCrossing,
 } from "./flight-etops";
 export type {
   EtopsAlternateInput,

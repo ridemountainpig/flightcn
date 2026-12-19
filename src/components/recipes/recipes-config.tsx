@@ -750,7 +750,7 @@ export function NorthPacificAlternates() {
       },
       {
         title: "Use the analysis in your own UI",
-        body: "onAnalysisChange hands you the result: every sample with its nearest alternate and diversion time, the stretches beyond the limit, the worst point and whether the route is within the limit throughout. analyzeEtopsRoute returns the same data outside React, for a table, a server-rendered page or a test.",
+        body: "onAnalysisChange hands you the result, or null once the route is removed: every sample with its nearest alternate and diversion time, the stretches beyond the limit, the worst point and whether the route is within the limit throughout. analyzeEtopsRoute returns the same data outside a map, for a table or a test. It ships in the client-side flight module, so call it from client code rather than a Server Component.",
         code: `import { analyzeEtopsRoute } from "@/components/ui/flight";
 
 const analysis = analyzeEtopsRoute("SYD", "SCL", { etopsMinutes: 180 });

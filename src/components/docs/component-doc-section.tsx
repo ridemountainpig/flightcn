@@ -253,11 +253,14 @@ function DocSectionShell({
   snippet,
   controls,
   previewArgs,
+  mapCenter = component.mapCenter,
 }: {
   component: ComponentDoc;
   snippet: string;
   controls: ControlMap;
   previewArgs: ComponentPreviewArgs;
+  /** Overrides the component's default camera centre */
+  mapCenter?: [number, number];
 }) {
   const zoom = useResponsiveZoom(component.mapZoom);
   const reducedMotion = useReducedMotion();
@@ -280,7 +283,7 @@ function DocSectionShell({
           <Map
             className="h-80 w-full sm:h-96"
             viewport={{
-              center: component.mapCenter,
+              center: mapCenter,
               zoom,
             }}
             onViewportChange={noopViewportChange}
@@ -1187,6 +1190,7 @@ function EtopsLayerDocSection({ component }: { component: ComponentDoc }) {
       snippet={snippet}
       controls={controls}
       previewArgs={previewArgs}
+      mapCenter={ETOPS_DOCS_ROUTES[etops.route].center}
     />
   );
 }

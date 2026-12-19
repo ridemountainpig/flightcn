@@ -80,33 +80,33 @@ export function sampleGreatCircle(
   count: number,
 ): Coordinates[] {
   const n = Math.max(2, Math.round(count));
-  const lat1 = toRadians(from[1]);
-  const lng1 = toRadians(from[0]);
-  const lat2 = toRadians(to[1]);
-  const lng2 = toRadians(to[0]);
+  const start = toVector(from);
+  const end = toVector(to);
   const angle = greatCircleDistanceKm(from, to) / EARTH_RADIUS_KM;
+  // Unit vector perpendicular to `start` in the plane of the great circle,
+  // pointing towards `end`. For (near-)antipodal endpoints every great
+  // circle through both is equally short, so pick a stable one through the
+  // poles (or through the 90° meridian when starting at a pole).
+  let toward = subtract(end, scale(start, dot(start, end)));
+  if (length(toward) < 1e-9) {
+    const reference: Vector =
+      Math.abs(start[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1];
+    toward = subtract(reference, scale(start, dot(start, reference)));
+  }
+  toward = scale(toward, 1 / length(toward));
   const points: Coordinates[] = [];
 
   for (let index = 0; index < n; index += 1) {
-    const t = index / (n - 1);
-    let point: Coordinates;
-    if (angle < 1e-9) {
-      point = [from[0], from[1]];
-    } else {
-      const a = Math.sin((1 - t) * angle) / Math.sin(angle);
-      const b = Math.sin(t * angle) / Math.sin(angle);
-      const x =
-        a * Math.cos(lat1) * Math.cos(lng1) +
-        b * Math.cos(lat2) * Math.cos(lng2);
-      const y =
-        a * Math.cos(lat1) * Math.sin(lng1) +
-        b * Math.cos(lat2) * Math.sin(lng2);
-      const z = a * Math.sin(lat1) + b * Math.sin(lat2);
-      point = [
-        toDegrees(Math.atan2(y, x)),
-        toDegrees(Math.atan2(z, Math.sqrt(x * x + y * y))),
-      ];
-    }
+    const step = (index / (n - 1)) * angle;
+    const point: Coordinates =
+      angle < 1e-9
+        ? [from[0], from[1]]
+        : toCoordinates([
+            start[0] * Math.cos(step) + toward[0] * Math.sin(step),
+            start[1] * Math.cos(step) + toward[1] * Math.sin(step),
+            start[2] * Math.cos(step) + toward[2] * Math.sin(step),
+          ]);
+    if (index === n - 1 && angle >= 1e-9) point[1] = to[1];
     const previous = points[points.length - 1];
     if (previous) {
       while (point[0] - previous[0] > 180) point[0] -= 360;
@@ -115,6 +115,42 @@ export function sampleGreatCircle(
     points.push(point);
   }
   return points;
+}
+
+type Vector = [number, number, number];
+
+function toVector([longitude, latitude]: Coordinates): Vector {
+  const lat = toRadians(latitude);
+  const lng = toRadians(longitude);
+  return [
+    Math.cos(lat) * Math.cos(lng),
+    Math.cos(lat) * Math.sin(lng),
+    Math.sin(lat),
+  ];
+}
+
+function toCoordinates([x, y, z]: Vector): Coordinates {
+  return [
+    toDegrees(Math.atan2(y, x)),
+    toDegrees(Math.atan2(z, Math.sqrt(x * x + y * y))),
+  ];
+}
+
+const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const scale = (a: Vector, k: number): Vector => [a[0] * k, a[1] * k, a[2] * k];
+const subtract = (a: Vector, b: Vector): Vector => [
+  a[0] - b[0],
+  a[1] - b[1],
+  a[2] - b[2],
+];
+const length = (a: Vector) => Math.sqrt(dot(a, a));
+
+/**
+ * Identity of an alternate: its name and position, so two alternates that
+ * share a display name but sit in different places stay distinct.
+ */
+export function getEtopsAlternateKey(alternate: EtopsAlternate): string {
+  return `${alternate.name}@${alternate.coordinates[0]},${alternate.coordinates[1]}`;
 }
 
 /** One point along the route with its nearest diversion airport. */
@@ -203,7 +239,7 @@ export function analyzeEtopsPath(
         nearest = alternate;
       }
     }
-    if (nearest) used.set(nearest.name, nearest);
+    if (nearest) used.set(getEtopsAlternateKey(nearest), nearest);
     const diversionMinutes = getDiversionMinutes(diversionKm, speedKnots);
     return {
       coordinates: point,
@@ -283,16 +319,26 @@ export function analyzeEtopsPath(
   };
 }
 
-/** Linear estimate of where the diversion time crosses the limit. */
-function crossingProgress(
+/**
+ * Where the diversion time crosses `limit` between two consecutive samples,
+ * as a fraction `t` of the way from `a` to `b` (linear estimate).
+ */
+export function getEtopsLimitCrossing(
   a: EtopsRouteSample,
   b: EtopsRouteSample,
   limit: number,
 ): number {
   const span = b.diversionMinutes - a.diversionMinutes;
-  if (!Number.isFinite(span) || span === 0)
-    return (a.progress + b.progress) / 2;
-  const t = Math.min(1, Math.max(0, (limit - a.diversionMinutes) / span));
+  if (!Number.isFinite(span) || span === 0) return 0.5;
+  return Math.min(1, Math.max(0, (limit - a.diversionMinutes) / span));
+}
+
+function crossingProgress(
+  a: EtopsRouteSample,
+  b: EtopsRouteSample,
+  limit: number,
+): number {
+  const t = getEtopsLimitCrossing(a, b, limit);
   return a.progress + (b.progress - a.progress) * t;
 }
 

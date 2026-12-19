@@ -28,6 +28,8 @@ import {
   ETOPS_DEFAULT_SPEED_KNOTS,
   analyzeEtopsPath,
   getEtopsRadiusKm,
+  getEtopsAlternateKey,
+  getEtopsLimitCrossing,
   getEtopsSampleAt,
   greatCircleDistanceKm,
   sampleGreatCircle,
@@ -1449,8 +1451,8 @@ export type EtopsLayerProps = {
   steps?: number;
   /** Unique identifier for the layer's sources and layers */
   id?: string;
-  /** Called with the route analysis whenever it changes */
-  onAnalysisChange?: (analysis: EtopsRouteAnalysis) => void;
+  /** Called with the route analysis whenever it changes; null when there is no route */
+  onAnalysisChange?: (analysis: EtopsRouteAnalysis | null) => void;
 };
 
 function resolveEtopsAlternate(
@@ -1499,8 +1501,8 @@ function analyzeEtopsRoute(
   const resolved: EtopsAlternate[] = [];
   for (const input of inputs) {
     const alternate = resolveEtopsAlternate(input);
-    if (!alternate || seen.has(alternate.name)) continue;
-    seen.add(alternate.name);
+    if (!alternate || seen.has(getEtopsAlternateKey(alternate))) continue;
+    seen.add(getEtopsAlternateKey(alternate));
     resolved.push(alternate);
   }
   return analyzeEtopsPath(
@@ -1567,8 +1569,8 @@ function EtopsLayer({
     const list: EtopsAlternate[] = [];
     const seen = new Set<string>();
     const add = (alternate: EtopsAlternate | null) => {
-      if (!alternate || seen.has(alternate.name)) return;
-      seen.add(alternate.name);
+      if (!alternate || seen.has(getEtopsAlternateKey(alternate))) return;
+      seen.add(getEtopsAlternateKey(alternate));
       list.push(alternate);
     };
     for (const input of alternates) add(resolveEtopsAlternate(input));
@@ -1604,7 +1606,8 @@ function EtopsLayer({
     onAnalysisChangeRef.current = onAnalysisChange;
   });
   useEffect(() => {
-    if (analysis) onAnalysisChangeRef.current?.(analysis);
+    // null tells the caller the route was removed.
+    onAnalysisChangeRef.current?.(analysis);
   }, [analysis]);
 
   const radiusKm = getEtopsRadiusKm(etopsMinutes, speedKnots);
@@ -1637,10 +1640,12 @@ function EtopsLayer({
     }
 
     if (analysis && analysis.samples.length > 1) {
-      // Split the route into runs that are inside or beyond the limit. Each
-      // run shares its boundary sample with the next so no gap shows.
+      // Split the route into runs that are inside or beyond the limit. Runs
+      // meet at the interpolated point where the limit is crossed, the same
+      // estimate the analysis uses for its exceedance stretches.
       let run: Coordinates[] = [];
       let runWithin = analysis.samples[0].withinLimit;
+      let previous = analysis.samples[0];
       const pushRun = () => {
         if (run.length < 2) return;
         features.push({
@@ -1651,13 +1656,25 @@ function EtopsLayer({
       };
       for (const sample of analysis.samples) {
         if (sample.withinLimit !== runWithin) {
-          run.push(sample.coordinates);
+          const t = getEtopsLimitCrossing(
+            previous,
+            sample,
+            analysis.etopsMinutes,
+          );
+          const crossing: Coordinates = [
+            previous.coordinates[0] +
+              (sample.coordinates[0] - previous.coordinates[0]) * t,
+            previous.coordinates[1] +
+              (sample.coordinates[1] - previous.coordinates[1]) * t,
+          ];
+          run.push(crossing);
           pushRun();
-          run = [sample.coordinates];
+          run = [crossing, sample.coordinates];
           runWithin = sample.withinLimit;
         } else {
           run.push(sample.coordinates);
         }
+        previous = sample;
       }
       pushRun();
     }
@@ -1873,7 +1890,7 @@ function EtopsLayer({
     <>
       {labelled.map((alternate) => (
         <MapMarker
-          key={alternate.name}
+          key={getEtopsAlternateKey(alternate)}
           longitude={normalizeLongitude(alternate.coordinates[0])}
           latitude={alternate.coordinates[1]}
         >
