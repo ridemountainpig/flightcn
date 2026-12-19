@@ -73,7 +73,7 @@ export function RecipesPage() {
                       {recipe.description}
                     </p>
                   </div>
-                  <ul className="flex shrink-0 flex-wrap gap-2">
+                  <ul className="flex max-w-full flex-wrap gap-2">
                     {recipe.components.map((component) => (
                       <li
                         key={component.name}
@@ -91,7 +91,7 @@ export function RecipesPage() {
                   className="pointer-events-none -mx-2 mt-4 sm:mx-0"
                 >
                   <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-[#d9d8d6] text-sm text-slate-500 sm:h-80">
-                    <Demo className="lg:h-80" />
+                    <Demo mapClassName="lg:h-80" />
                   </DocsMapMountWhenVisible>
                 </div>
 

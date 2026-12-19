@@ -74,7 +74,14 @@ function WindRow({
   );
 }
 
-export function JetStreamFlightDemo({ className }: { className?: string }) {
+export function JetStreamFlightDemo({
+  className,
+  mapClassName,
+}: {
+  className?: string;
+  /** Extra classes for the map box, e.g. a shorter height in previews. */
+  mapClassName?: string;
+}) {
   const reducedMotion = useReducedMotion();
   const [routeIndex, setRouteIndex] = useState(0);
   const [field, setField] = useState<WindField | null>(null);
@@ -92,6 +99,7 @@ export function JetStreamFlightDemo({ className }: { className?: string }) {
     <div
       className={cn(
         "relative h-96 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] lg:h-[480px]",
+        mapClassName,
         className,
       )}
     >

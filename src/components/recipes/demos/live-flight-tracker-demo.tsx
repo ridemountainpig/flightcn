@@ -33,7 +33,14 @@ function useSimulatedFeed(paused: boolean) {
   return { progress, altitude, speed };
 }
 
-export function LiveFlightTrackerDemo({ className }: { className?: string }) {
+export function LiveFlightTrackerDemo({
+  className,
+  mapClassName,
+}: {
+  className?: string;
+  /** Extra classes for the map box, e.g. a shorter height in previews. */
+  mapClassName?: string;
+}) {
   const reducedMotion = useReducedMotion();
   const zoom = useResponsiveZoom(3.05);
   const feed = useSimulatedFeed(!!reducedMotion);
@@ -42,6 +49,7 @@ export function LiveFlightTrackerDemo({ className }: { className?: string }) {
     <div
       className={cn(
         "relative h-72 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]",
+        mapClassName,
         className,
       )}
     >

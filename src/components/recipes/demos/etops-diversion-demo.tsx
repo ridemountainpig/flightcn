@@ -77,7 +77,14 @@ function Chip({
   );
 }
 
-export function EtopsDiversionDemo({ className }: { className?: string }) {
+export function EtopsDiversionDemo({
+  className,
+  mapClassName,
+}: {
+  className?: string;
+  /** Extra classes for the map box, e.g. a shorter height in previews. */
+  mapClassName?: string;
+}) {
   const [routeIndex, setRouteIndex] = useState(0);
   const [etopsMinutes, setEtopsMinutes] = useState(120);
   const [progress, setProgress] = useState(0.5);
@@ -95,6 +102,7 @@ export function EtopsDiversionDemo({ className }: { className?: string }) {
     <div
       className={cn(
         "relative h-[420px] min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] lg:h-[480px]",
+        mapClassName,
         className,
       )}
     >
