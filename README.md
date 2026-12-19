@@ -41,6 +41,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
 - Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
 - Live jet-stream winds (250 hPa) with outbound and return tailwind, headwind and time difference on a route
+- Window seat guide: sunrise, sunset, landmarks and aurora per window side, with a recommended seat
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
 - Optional airport labels, hover states, and route animation
@@ -70,6 +71,8 @@ Installed files:
 - `components/ui/flight-visualizations.tsx`
 - `components/ui/flight-sun.ts`
 - `components/ui/flight-wind.ts`
+- `components/ui/flight-window-view.ts`
+- `components/ui/flight-window-view-guide.tsx`
 
 ### Satellite
 
@@ -145,6 +148,10 @@ Shade the night side of the Earth for any moment, with civil, nautical and astro
 ### `JetStreamLayer`
 
 Draw the jet-stream-level wind from Open-Meteo's public GFS forecast (no API key): speed shading from 50 to 200 kt plus streamlines that drift with the wind. Pass `bounds` as `[west, south, east, north]` to fetch only the area you show; Open-Meteo counts each grid point against its free quota. Give `FlightRoute` the `windsAloft` option to show the outbound and return tailwind or headwind and the estimated time difference in its tooltip. `compareRouteWinds` returns the same numbers outside React.
+
+### `WindowViewGuide`
+
+Tell passengers which window to look out of. Give it the airports and a departure time and it marks sunrise, sunset, landmarks passed in daylight (within 150 km by default) and dark high-latitude stretches where aurora may show, each tagged left or right from its bearing relative to the heading. A panel shows the timeline and recommends seat A or K. `WindowViewTimeline` renders the panel anywhere, and `getRouteWindowView` returns the same data outside React.
 
 ### `AircraftTrail`
 

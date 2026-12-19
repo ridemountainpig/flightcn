@@ -5,6 +5,7 @@ import { AirlineRouteMapDemo } from "@/components/recipes/demos/airline-route-ma
 import { FlightHistoryMapDemo } from "@/components/recipes/demos/flight-history-map-demo";
 import { DayNightFlightDemo } from "@/components/recipes/demos/day-night-flight-demo";
 import { JetStreamFlightDemo } from "@/components/recipes/demos/jet-stream-flight-demo";
+import { WindowViewGuideDemo } from "@/components/recipes/demos/window-view-guide-demo";
 
 export type RecipeStep = {
   title: string;
@@ -956,6 +957,154 @@ export function JetStreamFlightMap() {
           <p>Return takes {formatMinutes(winds.differenceMinutes)} longer</p>
         </div>
       )}
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "window-seat-guide",
+    title: "Build a Window Seat Guide: Which Side of the Plane to Sit On",
+    navTitle: "Window Seat Guide",
+    description:
+      "Tell passengers which window to look out of: WindowViewGuide marks sunrise, sunset, landmarks passed in daylight and aurora stretches along a timed flight, then recommends seat A or K.",
+    intro:
+      "Which side should you sit on to see Mt Fuji, the sunrise or the northern lights? WindowViewGuide flies the great circle at a departure time and speed, works out the bearing of the sun, nearby landmarks and the auroral oval relative to the aircraft's heading, and puts each one in the left or right window. It all runs in the browser with no API.",
+    keywords: [
+      "which side of the plane to sit",
+      "window seat guide",
+      "see mt fuji from plane",
+      "sunrise side of plane",
+      "northern lights from plane",
+    ],
+    components: [
+      { name: "WindowViewGuide", href: "/docs/flight#window-view-guide" },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+      { name: "DayNightTerminator", href: "/docs/flight#day-night-terminator" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: WindowViewGuideDemo,
+    demoNote:
+      "Move the departure time and watch the sunrise, landmarks and recommended side change. Click an event to jump the aircraft there. Schedules are illustrative.",
+    steps: [
+      {
+        title: "Add the guide to a route",
+        body: "Render WindowViewGuide next to a FlightRoute with the same airports and a departure time. It marks each event where the aircraft is when it happens, with the time after takeoff and an L or R badge, and draws a panel with the timeline and the recommended seat.\n\nLeave durationMinutes out and it estimates the time from the great-circle distance at speedKmh (850 km/h by default).",
+        code: `import { Map } from "@/components/ui/map";
+import { FlightRoute, WindowViewGuide } from "@/components/ui/flight";
+
+export function TpeNrtSeatGuide() {
+  return (
+    <Map center={[130, 30]} zoom={3}>
+      <FlightRoute from="TPE" to="NRT" showAirports />
+      <WindowViewGuide
+        from="TPE"
+        to="NRT"
+        departure="2026-12-19T00:30:00Z" // 08:30 in Taipei
+        durationMinutes={190}
+      />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "How left and right are decided",
+        body: "For each target the guide takes its compass bearing from the aircraft and subtracts the heading. Between 0° and 180° it is out the right window, otherwise the left. A landmark the route passes right over counts for both sides.\n\nSunrise and sunset reuse the day/night sun model. Landmarks are kept only when the closest approach is within maxLandmarkDistanceKm (150 km by default) and the sun is up there at that moment. Aurora is flagged on stretches where the sky is dark (sun below -12°) and the geomagnetic latitude is 60° or more; the auroral oval sits near 67°, so the guide looks poleward below it and equatorward above it.",
+      },
+      {
+        title: "Bring your own landmarks and seat letters",
+        body: "The built-in WINDOW_VIEW_LANDMARKS list covers well-known mountains, volcanoes, ranges and ice sheets. Pass landmarks to replace it or extend it. Large features take a radiusKm, so the distance is measured to their edge.\n\nThe recommendation scores each side (sunrise and sunset 2, landmarks their weight, aurora 2 plus its hours) and returns the seat letter for the winner. A and K fit most widebodies; pass seatLetters for a narrowbody's A and F.",
+        code: `import {
+  WINDOW_VIEW_LANDMARKS,
+  WindowViewGuide,
+  type WindowViewLandmark,
+} from "@/components/ui/flight";
+
+const landmarks: WindowViewLandmark[] = [
+  ...WINDOW_VIEW_LANDMARKS,
+  { id: "taipei-101", name: "Taipei 101", coordinates: [121.5645, 25.034], kind: "city", weight: 2 },
+];
+
+<WindowViewGuide
+  from="KHH"
+  to="TPE"
+  departure="2026-12-19T01:00:00Z"
+  landmarks={landmarks}
+  seatLetters={{ left: "A", right: "F" }}
+/>`,
+      },
+      {
+        title: "Put the timeline next to the map",
+        body: "Set panel={false} and use onGuideChange to render WindowViewTimeline wherever you like, such as below the map on a phone. Pass progress to draw the aircraft's position on the track, and onSelectEvent to jump to an event. Outside React, getRouteWindowView returns the same data for a seat-map hint or a booking email.",
+        code: `import { getRouteWindowView } from "@/components/ui/flight";
+
+const guide = getRouteWindowView("SFO", "LHR", {
+  departure: "2026-12-19T23:00:00Z",
+  durationMinutes: 630,
+});
+guide?.recommendedSeat; // "K"
+guide?.events.map((event) => [event.kind, event.side]);
+// [["sunset", "left"], ["aurora", "right"], ["sunrise", "right"]]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  FlightRoute,
+  WindowViewGuide,
+  WindowViewTimeline,
+  type WindowViewGuideResult,
+} from "@/components/ui/flight";
+
+const FLIGHT = {
+  from: "SFO",
+  to: "LHR",
+  departure: "2026-12-19T23:00:00Z",
+  durationMinutes: 630,
+};
+
+export function WindowSeatGuide() {
+  const [progress, setProgress] = useState(0);
+  const [guide, setGuide] = useState<WindowViewGuideResult | null>(null);
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
+      <div className="h-[420px] overflow-hidden rounded-xl">
+        <Map center={[-60, 55]} zoom={1.8}>
+          <FlightRoute
+            from={FLIGHT.from}
+            to={FLIGHT.to}
+            showAirports
+            animate={{ progress }}
+          />
+          <WindowViewGuide
+            {...FLIGHT}
+            progress={progress}
+            panel={false}
+            onGuideChange={setGuide}
+          />
+        </Map>
+      </div>
+      <div className="space-y-3">
+        <input
+          type="range"
+          aria-label="Flight progress"
+          min={0}
+          max={1000}
+          value={Math.round(progress * 1000)}
+          onChange={(event) => setProgress(Number(event.target.value) / 1000)}
+          className="w-full"
+        />
+        {guide && (
+          <WindowViewTimeline
+            guide={guide}
+            progress={progress}
+            onSelectEvent={(event) => setProgress(event.progress)}
+          />
+        )}
+      </div>
     </div>
   );
 }`,

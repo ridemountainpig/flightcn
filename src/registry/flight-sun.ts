@@ -28,7 +28,7 @@ export type SubsolarPoint = {
   latitude: number;
 };
 
-function toTimestamp(time: SunTime): number {
+export function toTimestamp(time: SunTime): number {
   const timestamp =
     time instanceof Date ? time.getTime() : new Date(time).getTime();
   if (Number.isNaN(timestamp)) {
@@ -168,7 +168,8 @@ export type FlightSunEventsOptions = {
   horizon?: number;
 };
 
-function bearingBetween(a: Coordinates, b: Coordinates) {
+/** Initial great-circle bearing from `a` to `b`, in degrees (0 = north). */
+export function bearingBetween(a: Coordinates, b: Coordinates) {
   const latitudeA = a[1] * DEG;
   const latitudeB = b[1] * DEG;
   const deltaLongitude = (b[0] - a[0]) * DEG;
@@ -179,7 +180,7 @@ function bearingBetween(a: Coordinates, b: Coordinates) {
   return wrapDegrees(Math.atan2(y, x) / DEG);
 }
 
-function haversineKm(a: Coordinates, b: Coordinates) {
+export function haversineKm(a: Coordinates, b: Coordinates) {
   const deltaLatitude = (b[1] - a[1]) * DEG;
   const deltaLongitude = (b[0] - a[0]) * DEG;
   const h =
@@ -190,7 +191,7 @@ function haversineKm(a: Coordinates, b: Coordinates) {
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
-function cumulativeLengths(path: readonly Coordinates[]) {
+export function cumulativeLengths(path: readonly Coordinates[]) {
   const lengths = [0];
   for (let index = 1; index < path.length; index += 1) {
     lengths.push(
@@ -204,7 +205,7 @@ function cumulativeLengths(path: readonly Coordinates[]) {
  * Position at a fraction of the path's length, measured by distance (like
  * the animated aircraft) so uneven or duplicate seam points don't skew it.
  */
-function interpolatePath(
+export function interpolatePath(
   path: readonly Coordinates[],
   lengths: readonly number[],
   progress: number,

@@ -1,6 +1,7 @@
 import {
   AircraftTrail,
   DayNightTerminator,
+  WindowViewGuide,
   FlightAirport,
   FlightFlow,
   FlightMultiRoute,
@@ -113,6 +114,26 @@ export function dayNightDocsTime(utcHour: number) {
   const hours = Math.floor(utcHour);
   const minutes = Math.round((utcHour - hours) * 60);
   return `${DAY_NIGHT_DOCS_DATE}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00Z`;
+}
+
+export type WindowViewGuidePlayground = {
+  /** Departure hour in UTC on the docs' reference date */
+  utcHour: number;
+  maxLandmarkDistanceKm: number;
+  aurora: boolean;
+  showLabels: boolean;
+  showSightLines: boolean;
+  panel: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "none";
+};
+
+export const WINDOW_VIEW_DOCS_ROUTE = {
+  from: "SFO",
+  to: "LHR",
+  durationMinutes: 630,
+} as const;
+
+export function windowViewDocsDeparture(utcHour: number) {
+  return `2026-12-18T${String(utcHour).padStart(2, "0")}:00:00Z`;
 }
 
 export type AircraftTrailPlayground = {
@@ -229,6 +250,7 @@ export type ComponentPreviewArgs =
   | { id: "flight-range"; range: FlightRangePlayground }
   | { id: "day-night-terminator"; dayNight: DayNightTerminatorPlayground }
   | { id: "jet-stream-layer"; jetStream: JetStreamLayerPlayground }
+  | { id: "window-view-guide"; windowView: WindowViewGuidePlayground }
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
   | { id: "satellite-orbit"; satellite: SatelliteOrbitPlayground }
@@ -421,6 +443,32 @@ export function renderComponentPreview(
             showAirports
             showLabel
             windsAloft={args.jetStream.windsAloft}
+          />
+        </>
+      );
+    case "window-view-guide":
+      return (
+        <>
+          <FlightRoute
+            from={WINDOW_VIEW_DOCS_ROUTE.from}
+            to={WINDOW_VIEW_DOCS_ROUTE.to}
+            showAirports
+            showLabel
+            hoverEffect={false}
+          />
+          <WindowViewGuide
+            from={WINDOW_VIEW_DOCS_ROUTE.from}
+            to={WINDOW_VIEW_DOCS_ROUTE.to}
+            departure={windowViewDocsDeparture(args.windowView.utcHour)}
+            durationMinutes={WINDOW_VIEW_DOCS_ROUTE.durationMinutes}
+            maxLandmarkDistanceKm={args.windowView.maxLandmarkDistanceKm}
+            aurora={args.windowView.aurora}
+            showLabels={args.windowView.showLabels}
+            showSightLines={args.windowView.showSightLines}
+            panel={
+              args.windowView.panel === "none" ? false : args.windowView.panel
+            }
+            compactPanel
           />
         </>
       );
@@ -726,6 +774,30 @@ ${aircraftProps}
     showAirports
     showLabel
     windsAloft={${jetStream.windsAloft}}
+  />
+</Map>`,
+      );
+    }
+    case "window-view-guide": {
+      const { windowView } = args;
+      const panel =
+        windowView.panel === "none" ? "{false}" : `"${windowView.panel}"`;
+      return withSnippetImports(
+        ["FlightRoute", "WindowViewGuide"],
+        "@/components/ui/flight",
+        `<Map projection={{ type: "globe" }} center={[-45, 55]} zoom={1.6}>
+  <FlightRoute from="SFO" to="LHR" showAirports showLabel />
+  <WindowViewGuide
+    from="SFO"
+    to="LHR"
+    departure="${windowViewDocsDeparture(windowView.utcHour)}"
+    durationMinutes={630}
+    maxLandmarkDistanceKm={${windowView.maxLandmarkDistanceKm}}
+    aurora={${windowView.aurora}}
+    showLabels={${windowView.showLabels}}
+    showSightLines={${windowView.showSightLines}}
+    panel=${panel}
+    compactPanel
   />
 </Map>`,
       );

@@ -27,6 +27,7 @@ import {
   type FlightRangePlayground,
   type DayNightTerminatorPlayground,
   type JetStreamLayerPlayground,
+  type WindowViewGuidePlayground,
   type FlightRouteLabelPlayground,
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
@@ -130,6 +131,21 @@ const DEFAULT_JET_STREAM: JetStreamLayerPlayground = {
   streamlineOpacity: 0.5,
   particleCount: 900,
   windsAloft: true,
+};
+
+/** Departure hours offered in the window view playground, every three hours. */
+const WINDOW_VIEW_HOUR_OPTIONS = Array.from(
+  { length: 8 },
+  (_, index) => `${String(index * 3).padStart(2, "0")}:00 UTC`,
+);
+
+const DEFAULT_WINDOW_VIEW: WindowViewGuidePlayground = {
+  utcHour: 21,
+  maxLandmarkDistanceKm: 150,
+  aurora: true,
+  showLabels: true,
+  showSightLines: true,
+  panel: "bottom-left",
 };
 
 const DEFAULT_AIRCRAFT_TRAIL: AircraftTrailPlayground = {
@@ -1238,6 +1254,74 @@ function JetStreamLayerDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function WindowViewGuideDocSection({ component }: { component: ComponentDoc }) {
+  const [windowView, setWindowView] =
+    useState<WindowViewGuidePlayground>(DEFAULT_WINDOW_VIEW);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "window-view-guide", windowView }),
+    [windowView],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      departure: {
+        kind: "select",
+        value: WINDOW_VIEW_HOUR_OPTIONS[windowView.utcHour / 3],
+        onChange: (value) =>
+          setWindowView((prev) => ({
+            ...prev,
+            utcHour: WINDOW_VIEW_HOUR_OPTIONS.indexOf(value) * 3,
+          })),
+        options: WINDOW_VIEW_HOUR_OPTIONS,
+      },
+      maxLandmarkDistanceKm: {
+        kind: "number",
+        value: windowView.maxLandmarkDistanceKm,
+        onChange: (value) =>
+          setWindowView((prev) => ({
+            ...prev,
+            maxLandmarkDistanceKm: clampNumber(value, 0, 600),
+          })),
+        step: 25,
+      },
+      aurora: booleanControl(windowView.aurora, (value) =>
+        setWindowView((prev) => ({ ...prev, aurora: value })),
+      ),
+      showLabels: booleanControl(windowView.showLabels, (value) =>
+        setWindowView((prev) => ({ ...prev, showLabels: value })),
+      ),
+      showSightLines: booleanControl(windowView.showSightLines, (value) =>
+        setWindowView((prev) => ({ ...prev, showSightLines: value })),
+      ),
+      panel: {
+        kind: "select",
+        value: windowView.panel,
+        onChange: (value) =>
+          setWindowView((prev) => ({
+            ...prev,
+            panel: value as WindowViewGuidePlayground["panel"],
+          })),
+        options: [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right",
+          "none",
+        ],
+      },
+    };
+  }, [windowView]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
 function AircraftTrailDocSection({ component }: { component: ComponentDoc }) {
   const [trail, setTrail] = useState<AircraftTrailPlayground>(
     DEFAULT_AIRCRAFT_TRAIL,
@@ -1456,6 +1540,8 @@ export function ComponentDocSection({
       return <DayNightTerminatorDocSection component={component} />;
     case "jet-stream-layer":
       return <JetStreamLayerDocSection component={component} />;
+    case "window-view-guide":
+      return <WindowViewGuideDocSection component={component} />;
     case "aircraft-trail":
       return <AircraftTrailDocSection component={component} />;
     case "flight-flow":
