@@ -21,13 +21,43 @@ type DemoRoute = {
   /** Globe camera that keeps both the great circle and the detour in view */
   center: [number, number];
   zoom: number;
+  /** Zoom below Tailwind's `sm` breakpoint */
+  compactZoom: number;
 };
 
 const ROUTES: readonly DemoRoute[] = [
-  { label: "TPE → LHR", from: "TPE", to: "LHR", center: [62, 44], zoom: 1.55 },
-  { label: "HND → LHR", from: "HND", to: "LHR", center: [72, 50], zoom: 1.45 },
-  { label: "HEL → NRT", from: "HEL", to: "NRT", center: [110, 68], zoom: 1.05 },
-  { label: "ICN → FRA", from: "ICN", to: "FRA", center: [68, 46], zoom: 1.5 },
+  {
+    label: "TPE → LHR",
+    from: "TPE",
+    to: "LHR",
+    center: [62, 44],
+    zoom: 1.55,
+    compactZoom: 1,
+  },
+  {
+    label: "HND → LHR",
+    from: "HND",
+    to: "LHR",
+    center: [72, 50],
+    zoom: 1.45,
+    compactZoom: 1,
+  },
+  {
+    label: "HEL → NRT",
+    from: "HEL",
+    to: "NRT",
+    center: [120, 62],
+    zoom: 1.05,
+    compactZoom: 0.4,
+  },
+  {
+    label: "ICN → FRA",
+    from: "ICN",
+    to: "FRA",
+    center: [68, 46],
+    zoom: 1.5,
+    compactZoom: 1,
+  },
 ];
 
 const ZONE_IDS: readonly AirspaceZoneId[] = [
@@ -149,7 +179,7 @@ export function AirspaceAvoidanceDemo({ className }: { className?: string }) {
       >
         <RouteCamera
           center={route.center}
-          zoom={compact ? route.zoom - 0.45 : route.zoom}
+          zoom={compact ? route.compactZoom : route.zoom}
         />
         <AirspaceAvoidanceLayer
           from={route.from}

@@ -2007,6 +2007,8 @@ export type AirspaceAvoidanceLayerProps = {
   onAnalysisChange?: (analysis: AirspaceAvoidanceAnalysis | null) => void;
 };
 
+const AIRSPACE_SOURCE_OPTIONS = { buffer: 0 } as const;
+
 const DEFAULT_AIRSPACE_ZONES: readonly AirspaceZoneInput[] = [
   "russia",
   "ukraine",
@@ -2284,7 +2286,7 @@ function AirspaceAvoidanceLayer({
       zoneOutlineLayerId,
     ],
   );
-  useGeoJsonOverlay(sourceId, data, layers);
+  useGeoJsonOverlay(sourceId, data, layers, AIRSPACE_SOURCE_OPTIONS);
 
   const labelledZones =
     showZones && showZoneLabels
