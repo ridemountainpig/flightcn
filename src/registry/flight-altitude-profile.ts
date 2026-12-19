@@ -64,7 +64,7 @@ export type FlightAltitudeProfileOptions = {
    * destination, for example from `fetchTerrainElevation`.
    */
   terrain?: readonly number[];
-  /** Points along the route for a modelled profile (default: 160) */
+  /** Points along the route for a modelled profile (default: 160, at least 16) */
   samples?: number;
   /** Time in the air, in minutes. Estimated from distance when omitted. */
   durationMinutes?: number;
@@ -188,29 +188,70 @@ function point(
   totalKm: number,
   path: readonly Coordinates[],
   altitudes: readonly number[],
+  altitudeFt = sampleSeries(altitudes, progress),
 ): AltitudeProfilePoint {
   return {
     progress,
     distanceKm: progress * totalKm,
     coordinates: coordinatesAt(path, progress),
-    altitudeFt: sampleSeries(altitudes, progress),
+    altitudeFt,
   };
 }
 
+const DEG = Math.PI / 180;
+
+/**
+ * The point `progress` (0–1) of the way along the great circle from `from`
+ * to `to`, by spherical interpolation, so it matches FlightRoute's aircraft
+ * however coarse the altitude samples are. The longitude is unwrapped next to
+ * the nearest path sample so it lines up with the profile's coordinates.
+ */
 function coordinatesAt(
   path: readonly Coordinates[],
   progress: number,
 ): Coordinates {
-  const lng = sampleSeries(
-    path.map((coordinates) => coordinates[0]),
-    progress,
+  const p = clamp01(progress);
+  const from = path[0];
+  const to = path[path.length - 1];
+  const toVector = ([lng, lat]: Coordinates) => [
+    Math.cos(lat * DEG) * Math.cos(lng * DEG),
+    Math.cos(lat * DEG) * Math.sin(lng * DEG),
+    Math.sin(lat * DEG),
+  ];
+  const a = toVector(from);
+  const b = toVector(to);
+  const angle = Math.acos(
+    Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])),
   );
-  const lat = sampleSeries(
-    path.map((coordinates) => coordinates[1]),
-    progress,
-  );
+  const nearest = path[Math.round(p * (path.length - 1))];
+  // Coincident or antipodal ends have no single great circle: follow the
+  // sampled path, which already picked one.
+  if (angle < 1e-9 || Math.PI - angle < 1e-6) {
+    return [
+      sampleSeries(
+        path.map((point) => point[0]),
+        p,
+      ),
+      sampleSeries(
+        path.map((point) => point[1]),
+        p,
+      ),
+    ];
+  }
+  const wa = Math.sin((1 - p) * angle) / Math.sin(angle);
+  const wb = Math.sin(p * angle) / Math.sin(angle);
+  const x = wa * a[0] + wb * b[0];
+  const y = wa * a[1] + wb * b[1];
+  const z = wa * a[2] + wb * b[2];
+  let lng = Math.atan2(y, x) / DEG;
+  const lat = Math.atan2(z, Math.sqrt(x * x + y * y)) / DEG;
+  while (lng - nearest[0] > 180) lng -= 360;
+  while (lng - nearest[0] < -180) lng += 360;
   return [lng, lat];
 }
+
+/** Fewest points a modelled profile uses, so climb and descent stay visible. */
+const MIN_MODEL_SAMPLES = 16;
 
 /**
  * The vertical profile of a flight along its great circle: altitude, the
@@ -229,14 +270,12 @@ export function getFlightAltitudeProfile(
   const totalKm = greatCircleDistanceKm(from, to);
   const terrainMeters = finiteSeries(options.terrain);
   const customAltitudes = finiteSeries(options.altitudes);
-  const sampleCount = Math.max(
-    2,
-    Math.round(
-      customAltitudes?.length ??
-        options.samples ??
-        DEFAULT_ALTITUDE_PROFILE_SAMPLES,
-    ),
-  );
+  const sampleCount = customAltitudes
+    ? customAltitudes.length
+    : Math.max(
+        MIN_MODEL_SAMPLES,
+        Math.round(options.samples ?? DEFAULT_ALTITUDE_PROFILE_SAMPLES),
+      );
   const path = sampleGreatCircle(from, to, sampleCount);
   const terrainAt = (progress: number) =>
     terrainMeters
@@ -244,6 +283,8 @@ export function getFlightAltitudeProfile(
       : null;
 
   let altitudes: number[];
+  // The modelled peak, exact even where no sample lands on the level part.
+  let modelPeakFt: number | null = null;
   let tocProgress: number;
   let todProgress: number;
 
@@ -278,7 +319,8 @@ export function getFlightAltitudeProfile(
       ((options.descentNmPer1000Ft ?? DEFAULT_DESCENT_NM_PER_1000_FT) *
         KM_PER_NM) /
       1000;
-    let peak = cruise;
+    // Never below either runway, whatever cruise altitude was asked for.
+    let peak = Math.max(cruise, fromFt, toFt);
     // A short hop has no room to reach cruise: top out where the climb and
     // the descent meet.
     if (
@@ -310,6 +352,7 @@ export function getFlightAltitudeProfile(
         totalKm,
       ),
     );
+    modelPeakFt = peak;
     tocProgress = totalKm > 0 ? climbKm / totalKm : 0;
     todProgress = totalKm > 0 ? descentStartKm / totalKm : 1;
   }
@@ -369,10 +412,22 @@ export function getFlightAltitudeProfile(
     to,
     distanceKm: totalKm,
     durationMinutes,
-    cruiseAltitudeFt: Math.max(...altitudes),
+    cruiseAltitudeFt: modelPeakFt ?? Math.max(...altitudes),
     samples,
-    topOfClimb: point(tocProgress, totalKm, path, altitudes),
-    topOfDescent: point(todProgress, totalKm, path, altitudes),
+    topOfClimb: point(
+      tocProgress,
+      totalKm,
+      path,
+      altitudes,
+      modelPeakFt ?? undefined,
+    ),
+    topOfDescent: point(
+      todProgress,
+      totalKm,
+      path,
+      altitudes,
+      modelPeakFt ?? undefined,
+    ),
     hasTerrain: Boolean(terrainMeters),
     highestTerrain,
     minimumCruiseClearance,
@@ -411,10 +466,10 @@ export function getAltitudeProfileAt(
   return {
     progress: p,
     distanceKm,
-    coordinates: [
-      lerp(a.coordinates[0], b.coordinates[0], t),
-      lerp(a.coordinates[1], b.coordinates[1], t),
-    ],
+    coordinates: coordinatesAt(
+      samples.map((sample) => sample.coordinates),
+      p,
+    ),
     altitudeFt,
     terrainFt,
     clearanceFt: terrainFt === null ? null : altitudeFt - terrainFt,

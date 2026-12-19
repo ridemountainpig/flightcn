@@ -2261,7 +2261,8 @@ export const componentDocs: readonly ComponentDoc[] = [
         name: "samples",
         type: "number",
         defaultValue: "160",
-        description: "Points along the route",
+        description:
+          "Points along the route for a modelled profile, at least 16",
       },
       {
         name: "progress",

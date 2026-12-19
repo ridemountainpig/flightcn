@@ -190,7 +190,7 @@ export type FlightAltitudeProfileProps = {
   climbNmPer1000Ft?: number;
   /** Descent gradient in nautical miles per 1,000 ft (default: 3) */
   descentNmPer1000Ft?: number;
-  /** Points along the route (default: 160) */
+  /** Points along the route for a modelled profile (default: 160, at least 16) */
   samples?: number;
   /**
    * Selected point from 0 (takeoff) to 1 (landing). Pass it with
@@ -499,7 +499,7 @@ function FlightAltitudeProfile({
               value={
                 reading.terrainFt === null
                   ? "—"
-                  : reading.terrainFt <= 0
+                  : reading.terrainFt === 0
                     ? "Sea level"
                     : formatAltitude(reading.terrainFt, units)
               }
@@ -536,7 +536,7 @@ function FlightAltitudeProfile({
               label="Highest ground"
               value={
                 profile.highestTerrain
-                  ? profile.highestTerrain.terrainFt <= 0
+                  ? profile.highestTerrain.terrainFt === 0
                     ? "Sea level"
                     : formatAltitude(profile.highestTerrain.terrainFt, units)
                   : (terrainLabel ?? "—")

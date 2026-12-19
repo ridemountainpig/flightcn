@@ -89,6 +89,7 @@ export function AltitudeProfileDemo({ className }: { className?: string }) {
               key={option.key}
               type="button"
               onClick={() => {
+                if (option.key === flight.key) return;
                 setFlightKey(option.key);
                 setProfile(null);
                 setProgress(0.3);
@@ -105,13 +106,15 @@ export function AltitudeProfileDemo({ className }: { className?: string }) {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => setPlaying((value) => !value)}
-          className="absolute right-3 bottom-3 rounded-full border border-black/10 bg-white/95 px-2.5 py-1 font-mono text-[11px] text-slate-700 shadow-sm backdrop-blur hover:bg-white"
-        >
-          {playing && !reducedMotion ? "Pause" : "Play"}
-        </button>
+        {reducedMotion ? null : (
+          <button
+            type="button"
+            onClick={() => setPlaying((value) => !value)}
+            className="absolute right-3 bottom-3 rounded-full border border-black/10 bg-white/95 px-2.5 py-1 font-mono text-[11px] text-slate-700 shadow-sm backdrop-blur hover:bg-white"
+          >
+            {playing ? "Pause" : "Play"}
+          </button>
+        )}
       </div>
 
       <FlightAltitudeProfile

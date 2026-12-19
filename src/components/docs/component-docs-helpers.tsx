@@ -786,15 +786,16 @@ export function buildSnippet(args: ComponentPreviewArgs): string {
       const route = altitudeDocsRoute(args.altitude);
       const { cruiseAltitudeFt, units, terrain } = args.altitude;
       const center = route.center.join(", ");
-      return withSnippetImports(
-        [
-          "FlightAltitudeProfile",
-          "FlightAltitudeProfileMarkers",
-          "FlightRoute",
-          "type FlightAltitudeProfileResult",
-        ],
-        "@/components/ui/flight",
-        `const [progress, setProgress] = useState(0.4);
+      return `import { useState } from "react";
+${withSnippetImports(
+  [
+    "FlightAltitudeProfile",
+    "FlightAltitudeProfileMarkers",
+    "FlightRoute",
+    "type FlightAltitudeProfileResult",
+  ],
+  "@/components/ui/flight",
+  `const [progress, setProgress] = useState(0.4);
 const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(null);
 
 <>
@@ -833,7 +834,7 @@ const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(null)
     onProfileChange={setProfile}
   />
 </>`,
-      );
+)}`;
     }
     case "flight-time-zones": {
       const flight = timeZoneDocsFlight(args.timeZones);
