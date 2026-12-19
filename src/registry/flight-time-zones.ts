@@ -599,7 +599,7 @@ function findSleepWindow(
   }
   // `end` is the last night minute; the window closes at the next minute
   // (the first daytime one), or at landing.
-  if (end < durationMinutes) end++;
+  if (end < durationMinutes) end = Math.min(end + 1, durationMinutes);
   if (end - start < 90) return null;
   return {
     startMinutes: start,
