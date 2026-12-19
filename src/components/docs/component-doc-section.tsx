@@ -25,6 +25,11 @@ import {
   type FlightFlowPlayground,
   type FlightNetworkPlayground,
   type FlightRangePlayground,
+  type DayNightTerminatorPlayground,
+  type JetStreamLayerPlayground,
+  type WindowViewGuidePlayground,
+  type EtopsLayerPlayground,
+  ETOPS_DOCS_ROUTES,
   type FlightTimeZonesPlayground,
   TIME_ZONE_DOCS_FLIGHTS,
   type FlightRouteLabelPlayground,
@@ -108,6 +113,57 @@ const DEFAULT_FLIGHT_RANGE: FlightRangePlayground = {
   showLabel: true,
   steps: 128,
 };
+
+/** Playground times on the docs' reference date, every three hours. */
+const DAY_NIGHT_TIME_OPTIONS = Array.from(
+  { length: 8 },
+  (_, index) => `${String(index * 3).padStart(2, "0")}:00 UTC`,
+);
+
+const DEFAULT_DAY_NIGHT: DayNightTerminatorPlayground = {
+  utcHour: 0,
+  opacity: 0.32,
+  twilight: true,
+  showLine: true,
+  showSun: true,
+};
+
+const DEFAULT_JET_STREAM: JetStreamLayerPlayground = {
+  showSpeed: true,
+  speedOpacity: 0.55,
+  showStreamlines: true,
+  streamlineOpacity: 0.5,
+  particleCount: 900,
+  windsAloft: true,
+};
+
+/** Departure hours offered in the window view playground, every three hours. */
+const WINDOW_VIEW_HOUR_OPTIONS = Array.from(
+  { length: 8 },
+  (_, index) => `${String(index * 3).padStart(2, "0")}:00 UTC`,
+);
+
+const DEFAULT_WINDOW_VIEW: WindowViewGuidePlayground = {
+  utcHour: 21,
+  maxLandmarkDistanceKm: 150,
+  aurora: true,
+  showLabels: true,
+  showSightLines: true,
+  panel: "bottom-left",
+};
+
+const DEFAULT_ETOPS: EtopsLayerPlayground = {
+  route: "TPE → SFO",
+  etopsMinutes: 120,
+  speedKnots: 420,
+  circles: "route",
+  fillOpacity: 0.06,
+  showAlternates: true,
+  showLabels: true,
+  interactive: true,
+};
+
+const ETOPS_MINUTE_OPTIONS = ["60", "120", "180", "330"];
 
 const DEFAULT_AIRCRAFT_TRAIL: AircraftTrailPlayground = {
   color: "#0f172a",
@@ -258,11 +314,14 @@ function DocSectionShell({
   snippet,
   controls,
   previewArgs,
+  mapCenter = component.mapCenter,
 }: {
   component: ComponentDoc;
   snippet: string;
   controls: ControlMap;
   previewArgs: ComponentPreviewArgs;
+  /** Overrides the component's default camera centre */
+  mapCenter?: [number, number];
 }) {
   const zoom = useResponsiveZoom(component.mapZoom);
   const reducedMotion = useReducedMotion();
@@ -285,7 +344,7 @@ function DocSectionShell({
           <Map
             className="h-80 w-full sm:h-96"
             viewport={{
-              center: component.mapCenter,
+              center: mapCenter,
               zoom,
             }}
             onViewportChange={noopViewportChange}
@@ -1120,6 +1179,274 @@ function FlightRangeDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function DayNightTerminatorDocSection({
+  component,
+}: {
+  component: ComponentDoc;
+}) {
+  const [dayNight, setDayNight] =
+    useState<DayNightTerminatorPlayground>(DEFAULT_DAY_NIGHT);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "day-night-terminator", dayNight }),
+    [dayNight],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      time: {
+        kind: "select",
+        value: DAY_NIGHT_TIME_OPTIONS[dayNight.utcHour / 3],
+        onChange: (value) =>
+          setDayNight((prev) => ({
+            ...prev,
+            utcHour: DAY_NIGHT_TIME_OPTIONS.indexOf(value) * 3,
+          })),
+        options: DAY_NIGHT_TIME_OPTIONS,
+      },
+      opacity: {
+        kind: "number",
+        value: dayNight.opacity,
+        onChange: (value) =>
+          setDayNight((prev) => ({
+            ...prev,
+            opacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.04,
+      },
+      twilight: booleanControl(dayNight.twilight, (value) =>
+        setDayNight((prev) => ({ ...prev, twilight: value })),
+      ),
+      showLine: booleanControl(dayNight.showLine, (value) =>
+        setDayNight((prev) => ({ ...prev, showLine: value })),
+      ),
+      showSun: booleanControl(dayNight.showSun, (value) =>
+        setDayNight((prev) => ({ ...prev, showSun: value })),
+      ),
+    };
+  }, [dayNight]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
+function JetStreamLayerDocSection({ component }: { component: ComponentDoc }) {
+  const [jetStream, setJetStream] =
+    useState<JetStreamLayerPlayground>(DEFAULT_JET_STREAM);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "jet-stream-layer", jetStream }),
+    [jetStream],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      showSpeed: booleanControl(jetStream.showSpeed, (value) =>
+        setJetStream((prev) => ({ ...prev, showSpeed: value })),
+      ),
+      speedOpacity: {
+        kind: "number",
+        value: jetStream.speedOpacity,
+        onChange: (value) =>
+          setJetStream((prev) => ({
+            ...prev,
+            speedOpacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.05,
+        disabled: !jetStream.showSpeed,
+      },
+      showStreamlines: booleanControl(jetStream.showStreamlines, (value) =>
+        setJetStream((prev) => ({ ...prev, showStreamlines: value })),
+      ),
+      streamlineOpacity: {
+        kind: "number",
+        value: jetStream.streamlineOpacity,
+        onChange: (value) =>
+          setJetStream((prev) => ({
+            ...prev,
+            streamlineOpacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.05,
+        disabled: !jetStream.showStreamlines,
+      },
+      particleCount: {
+        kind: "number",
+        value: jetStream.particleCount,
+        onChange: (value) =>
+          setJetStream((prev) => ({
+            ...prev,
+            particleCount: Math.round(clampNumber(value, 0, 4000)),
+          })),
+        step: 100,
+        disabled: !jetStream.showStreamlines,
+      },
+    };
+  }, [jetStream]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
+function WindowViewGuideDocSection({ component }: { component: ComponentDoc }) {
+  const [windowView, setWindowView] =
+    useState<WindowViewGuidePlayground>(DEFAULT_WINDOW_VIEW);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "window-view-guide", windowView }),
+    [windowView],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      departure: {
+        kind: "select",
+        value: WINDOW_VIEW_HOUR_OPTIONS[windowView.utcHour / 3],
+        onChange: (value) =>
+          setWindowView((prev) => ({
+            ...prev,
+            utcHour: WINDOW_VIEW_HOUR_OPTIONS.indexOf(value) * 3,
+          })),
+        options: WINDOW_VIEW_HOUR_OPTIONS,
+      },
+      maxLandmarkDistanceKm: {
+        kind: "number",
+        value: windowView.maxLandmarkDistanceKm,
+        onChange: (value) =>
+          setWindowView((prev) => ({
+            ...prev,
+            maxLandmarkDistanceKm: clampNumber(value, 0, 600),
+          })),
+        step: 25,
+      },
+      aurora: booleanControl(windowView.aurora, (value) =>
+        setWindowView((prev) => ({ ...prev, aurora: value })),
+      ),
+      showLabels: booleanControl(windowView.showLabels, (value) =>
+        setWindowView((prev) => ({ ...prev, showLabels: value })),
+      ),
+      showSightLines: booleanControl(windowView.showSightLines, (value) =>
+        setWindowView((prev) => ({ ...prev, showSightLines: value })),
+      ),
+      panel: {
+        kind: "select",
+        value: windowView.panel,
+        onChange: (value) =>
+          setWindowView((prev) => ({
+            ...prev,
+            panel: value as WindowViewGuidePlayground["panel"],
+          })),
+        options: [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right",
+          "none",
+        ],
+      },
+    };
+  }, [windowView]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
+function EtopsLayerDocSection({ component }: { component: ComponentDoc }) {
+  const [etops, setEtops] = useState<EtopsLayerPlayground>(DEFAULT_ETOPS);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "etops-layer", etops }),
+    [etops],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      from: {
+        kind: "select",
+        value: etops.route,
+        onChange: (value) =>
+          setEtops((prev) => ({
+            ...prev,
+            route: value as EtopsLayerPlayground["route"],
+          })),
+        options: Object.keys(ETOPS_DOCS_ROUTES),
+      },
+      etopsMinutes: {
+        kind: "select",
+        value: String(etops.etopsMinutes),
+        onChange: (value) =>
+          setEtops((prev) => ({ ...prev, etopsMinutes: Number(value) })),
+        options: ETOPS_MINUTE_OPTIONS,
+      },
+      speedKnots: {
+        kind: "number",
+        value: etops.speedKnots,
+        onChange: (value) =>
+          setEtops((prev) => ({
+            ...prev,
+            speedKnots: Math.round(clampNumber(value, 300, 520)),
+          })),
+        step: 10,
+      },
+      circles: {
+        kind: "select",
+        value: etops.circles,
+        onChange: (value) =>
+          setEtops((prev) => ({
+            ...prev,
+            circles: value as EtopsLayerPlayground["circles"],
+          })),
+        options: ["all", "route", "none"],
+      },
+      fillOpacity: {
+        kind: "number",
+        value: etops.fillOpacity,
+        onChange: (value) =>
+          setEtops((prev) => ({
+            ...prev,
+            fillOpacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.02,
+      },
+      showAlternates: booleanControl(etops.showAlternates, (value) =>
+        setEtops((prev) => ({ ...prev, showAlternates: value })),
+      ),
+      showLabels: {
+        ...booleanControl(etops.showLabels, (value) =>
+          setEtops((prev) => ({ ...prev, showLabels: value })),
+        ),
+        disabled: !etops.showAlternates,
+      },
+      interactive: booleanControl(etops.interactive, (value) =>
+        setEtops((prev) => ({ ...prev, interactive: value })),
+      ),
+    };
+  }, [etops]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+      mapCenter={ETOPS_DOCS_ROUTES[etops.route].center}
+    />
+  );
+}
+
 function AircraftTrailDocSection({ component }: { component: ComponentDoc }) {
   const [trail, setTrail] = useState<AircraftTrailPlayground>(
     DEFAULT_AIRCRAFT_TRAIL,
@@ -1374,6 +1701,14 @@ export function ComponentDocSection({
       return <FlightNetworkDocSection component={component} />;
     case "flight-range":
       return <FlightRangeDocSection component={component} />;
+    case "day-night-terminator":
+      return <DayNightTerminatorDocSection component={component} />;
+    case "jet-stream-layer":
+      return <JetStreamLayerDocSection component={component} />;
+    case "window-view-guide":
+      return <WindowViewGuideDocSection component={component} />;
+    case "etops-layer":
+      return <EtopsLayerDocSection component={component} />;
     case "flight-time-zones":
       return <FlightTimeZonesDocSection component={component} />;
     case "aircraft-trail":

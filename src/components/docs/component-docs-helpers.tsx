@@ -1,5 +1,8 @@
 import {
   AircraftTrail,
+  DayNightTerminator,
+  WindowViewGuide,
+  EtopsLayer,
   FlightAirport,
   FlightFlow,
   FlightMultiRoute,
@@ -11,6 +14,7 @@ import {
   FlightTimeZoneCrossings,
   FlightTimeZoneStrip,
   FlightTracker,
+  JetStreamLayer,
 } from "@/registry/flight";
 import { SatelliteOrbit, SatelliteOrbits } from "@/registry/satellite-orbit";
 import {
@@ -81,6 +85,80 @@ export type FlightRangePlayground = {
   showOrigin: boolean;
   showLabel: boolean;
   steps: number;
+};
+
+export type DayNightTerminatorPlayground = {
+  /** Hour of the day in UTC on the docs' reference date */
+  utcHour: number;
+  opacity: number;
+  twilight: boolean;
+  showLine: boolean;
+  showSun: boolean;
+};
+
+export type JetStreamLayerPlayground = {
+  showSpeed: boolean;
+  speedOpacity: number;
+  showStreamlines: boolean;
+  streamlineOpacity: number;
+  particleCount: number;
+  windsAloft: boolean;
+};
+
+/** North Pacific, 100°E to 110°W: the winter jet off Japan and the TPE–SFO route. */
+export const JET_STREAM_DOCS_BOUNDS: [number, number, number, number] = [
+  100, 0, 250, 65,
+];
+
+/** Reference date for the docs playground: near the December solstice. */
+export const DAY_NIGHT_DOCS_DATE = "2026-12-17";
+
+export function dayNightDocsTime(utcHour: number) {
+  const hours = Math.floor(utcHour);
+  const minutes = Math.round((utcHour - hours) * 60);
+  return `${DAY_NIGHT_DOCS_DATE}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00Z`;
+}
+
+export type WindowViewGuidePlayground = {
+  /** Departure hour in UTC on the docs' reference date */
+  utcHour: number;
+  maxLandmarkDistanceKm: number;
+  aurora: boolean;
+  showLabels: boolean;
+  showSightLines: boolean;
+  panel: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "none";
+};
+
+export const WINDOW_VIEW_DOCS_ROUTE = {
+  from: "SFO",
+  to: "LHR",
+  durationMinutes: 630,
+} as const;
+
+export function windowViewDocsDeparture(utcHour: number) {
+  return `2026-12-18T${String(utcHour).padStart(2, "0")}:00:00Z`;
+}
+
+/** Docs playground routes, each with a globe centre that keeps it in view. */
+export const ETOPS_DOCS_ROUTES: Record<
+  "TPE → SFO" | "TPE → LHR" | "SYD → SCL" | "none",
+  { route: { from: string; to: string } | null; center: [number, number] }
+> = {
+  "TPE → SFO": { route: { from: "TPE", to: "SFO" }, center: [-170, 42] },
+  "TPE → LHR": { route: { from: "TPE", to: "LHR" }, center: [70, 50] },
+  "SYD → SCL": { route: { from: "SYD", to: "SCL" }, center: [-150, -45] },
+  none: { route: null, center: [-170, 42] },
+};
+
+export type EtopsLayerPlayground = {
+  route: keyof typeof ETOPS_DOCS_ROUTES;
+  etopsMinutes: number;
+  speedKnots: number;
+  circles: "all" | "route" | "none";
+  fillOpacity: number;
+  showAlternates: boolean;
+  showLabels: boolean;
+  interactive: boolean;
 };
 
 export type AircraftTrailPlayground = {
@@ -227,6 +305,10 @@ export type ComponentPreviewArgs =
   | { id: "flight-route-label"; routeLabel: FlightRouteLabelPlayground }
   | { id: "flight-network"; network: FlightNetworkPlayground }
   | { id: "flight-range"; range: FlightRangePlayground }
+  | { id: "day-night-terminator"; dayNight: DayNightTerminatorPlayground }
+  | { id: "jet-stream-layer"; jetStream: JetStreamLayerPlayground }
+  | { id: "window-view-guide"; windowView: WindowViewGuidePlayground }
+  | { id: "etops-layer"; etops: EtopsLayerPlayground }
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
   | { id: "flight-time-zones"; timeZones: FlightTimeZonesPlayground }
@@ -423,6 +505,80 @@ export function renderComponentPreview(
           steps={args.range.steps}
         />
       );
+    case "day-night-terminator":
+      return (
+        <DayNightTerminator
+          time={dayNightDocsTime(args.dayNight.utcHour)}
+          opacity={args.dayNight.opacity}
+          twilight={args.dayNight.twilight}
+          showLine={args.dayNight.showLine}
+          showSun={args.dayNight.showSun}
+        />
+      );
+    case "jet-stream-layer":
+      return (
+        <>
+          <JetStreamLayer
+            bounds={JET_STREAM_DOCS_BOUNDS}
+            showSpeed={args.jetStream.showSpeed}
+            speedOpacity={args.jetStream.speedOpacity}
+            showStreamlines={args.jetStream.showStreamlines}
+            streamlineOpacity={args.jetStream.streamlineOpacity}
+            particleCount={args.jetStream.particleCount}
+            animate={allowMotion}
+          />
+          <FlightRoute
+            from="TPE"
+            to="SFO"
+            tripType="round-trip"
+            showAirports
+            showLabel
+            windsAloft={args.jetStream.windsAloft}
+          />
+        </>
+      );
+    case "window-view-guide":
+      return (
+        <>
+          <FlightRoute
+            from={WINDOW_VIEW_DOCS_ROUTE.from}
+            to={WINDOW_VIEW_DOCS_ROUTE.to}
+            showAirports
+            showLabel
+            hoverEffect={false}
+          />
+          <WindowViewGuide
+            from={WINDOW_VIEW_DOCS_ROUTE.from}
+            to={WINDOW_VIEW_DOCS_ROUTE.to}
+            departure={windowViewDocsDeparture(args.windowView.utcHour)}
+            durationMinutes={WINDOW_VIEW_DOCS_ROUTE.durationMinutes}
+            maxLandmarkDistanceKm={args.windowView.maxLandmarkDistanceKm}
+            aurora={args.windowView.aurora}
+            showLabels={args.windowView.showLabels}
+            showSightLines={args.windowView.showSightLines}
+            panel={
+              args.windowView.panel === "none" ? false : args.windowView.panel
+            }
+            compactPanel
+          />
+        </>
+      );
+    case "etops-layer": {
+      const { route } = ETOPS_DOCS_ROUTES[args.etops.route];
+      return (
+        <EtopsLayer
+          from={route?.from}
+          to={route?.to}
+          etopsMinutes={args.etops.etopsMinutes}
+          speedKnots={args.etops.speedKnots}
+          circles={args.etops.circles}
+          fillOpacity={args.etops.fillOpacity}
+          showAlternates={args.etops.showAlternates}
+          showLabels={args.etops.showLabels}
+          interactive={args.etops.interactive}
+        />
+      );
+    }
     case "aircraft-trail":
       return (
         <AircraftTrail
@@ -712,6 +868,93 @@ ${aircraftProps}
     showOrigin={${range.showOrigin}}
     showLabel={${range.showLabel}}
     steps={${range.steps}}
+  />
+</Map>`,
+      );
+    }
+    case "day-night-terminator": {
+      const { dayNight } = args;
+      return withSnippetImports(
+        ["DayNightTerminator"],
+        "@/components/ui/flight",
+        `<Map center={[20, 20]} zoom={1.2}>
+  <DayNightTerminator
+    time="${dayNightDocsTime(dayNight.utcHour)}"
+    opacity={${dayNight.opacity}}
+    twilight={${dayNight.twilight}}
+    showLine={${dayNight.showLine}}
+    showSun={${dayNight.showSun}}
+  />
+</Map>`,
+      );
+    }
+    case "jet-stream-layer": {
+      const { jetStream } = args;
+      return withSnippetImports(
+        ["FlightRoute", "JetStreamLayer"],
+        "@/components/ui/flight",
+        `<Map center={[175, 35]} zoom={1.8}>
+  <JetStreamLayer
+    bounds={[${JET_STREAM_DOCS_BOUNDS.join(", ")}]}
+    showSpeed={${jetStream.showSpeed}}
+    speedOpacity={${jetStream.speedOpacity}}
+    showStreamlines={${jetStream.showStreamlines}}
+    streamlineOpacity={${jetStream.streamlineOpacity}}
+    particleCount={${jetStream.particleCount}}
+  />
+  <FlightRoute
+    from="TPE"
+    to="SFO"
+    tripType="round-trip"
+    showAirports
+    showLabel
+    windsAloft={${jetStream.windsAloft}}
+  />
+</Map>`,
+      );
+    }
+    case "window-view-guide": {
+      const { windowView } = args;
+      const panel =
+        windowView.panel === "none" ? "{false}" : `"${windowView.panel}"`;
+      return withSnippetImports(
+        ["FlightRoute", "WindowViewGuide"],
+        "@/components/ui/flight",
+        `<Map projection={{ type: "globe" }} center={[-45, 55]} zoom={1.6}>
+  <FlightRoute from="SFO" to="LHR" showAirports showLabel />
+  <WindowViewGuide
+    from="SFO"
+    to="LHR"
+    departure="${windowViewDocsDeparture(windowView.utcHour)}"
+    durationMinutes={630}
+    maxLandmarkDistanceKm={${windowView.maxLandmarkDistanceKm}}
+    aurora={${windowView.aurora}}
+    showLabels={${windowView.showLabels}}
+    showSightLines={${windowView.showSightLines}}
+    panel=${panel}
+    compactPanel
+  />
+</Map>`,
+      );
+    }
+    case "etops-layer": {
+      const { etops } = args;
+      const { route, center } = ETOPS_DOCS_ROUTES[etops.route];
+      const routeProps = route
+        ? `\n    from="${route.from}"\n    to="${route.to}"`
+        : "";
+      return withSnippetImports(
+        ["EtopsLayer"],
+        "@/components/ui/flight",
+        `<Map projection={{ type: "globe" }} center={[${center[0]}, ${center[1]}]} zoom={1.5}>
+  <EtopsLayer${routeProps}
+    etopsMinutes={${etops.etopsMinutes}}
+    speedKnots={${etops.speedKnots}}
+    circles="${etops.circles}"
+    fillOpacity={${etops.fillOpacity}}
+    showAlternates={${etops.showAlternates}}
+    showLabels={${etops.showLabels}}
+    interactive={${etops.interactive}}
   />
 </Map>`,
       );

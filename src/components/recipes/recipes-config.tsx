@@ -3,6 +3,10 @@ import type { ComponentType } from "react";
 import { LiveFlightTrackerDemo } from "@/components/recipes/demos/live-flight-tracker-demo";
 import { AirlineRouteMapDemo } from "@/components/recipes/demos/airline-route-map-demo";
 import { FlightHistoryMapDemo } from "@/components/recipes/demos/flight-history-map-demo";
+import { DayNightFlightDemo } from "@/components/recipes/demos/day-night-flight-demo";
+import { JetStreamFlightDemo } from "@/components/recipes/demos/jet-stream-flight-demo";
+import { WindowViewGuideDemo } from "@/components/recipes/demos/window-view-guide-demo";
+import { EtopsDiversionDemo } from "@/components/recipes/demos/etops-diversion-demo";
 import { TimeZoneFlightDemo } from "@/components/recipes/demos/time-zone-flight-demo";
 
 export type RecipeStep = {
@@ -668,6 +672,599 @@ export function FlightHistoryMap() {
             </p>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "day-night-flight-map",
+    title: "Show Day, Night and In-Flight Sunrise on a React Flight Map",
+    navTitle: "Day & Night Flight Map",
+    description:
+      "Shade the night side of the world with DayNightTerminator and mark where a red-eye flight sees the sun rise or set — with the time after takeoff and which window to look out of.",
+    intro:
+      "Long-haul and overnight flights cross the day/night line, often more than once. DayNightTerminator shades the night side of the Earth for any moment, and FlightRoute's sunEvents option takes a departure time and a duration and marks every sunrise and sunset along the route. Move the map's clock with the flight and the aircraft meets the line exactly at the marker.",
+    keywords: [
+      "day night terminator react",
+      "day night map maplibre",
+      "sunrise on flight",
+      "red-eye flight sunrise map",
+      "which side of the plane sunrise",
+    ],
+    components: [
+      { name: "DayNightTerminator", href: "/docs/flight#day-night-terminator" },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: DayNightFlightDemo,
+    demoNote:
+      "The night shade follows the clock of the flight: scrub the timeline and the aircraft crosses the line at each sunrise and sunset marker. Schedules are illustrative.",
+    steps: [
+      {
+        title: "Shade the night side",
+        body: "DayNightTerminator computes where the sun is overhead at a given moment and fills the hemisphere facing away from it. Civil, nautical and astronomical twilight are drawn as progressively darker bands, so the edge reads as dusk rather than a hard line.\n\nRender it before your routes so it sits underneath them. Leave time out and it follows the current time, refreshing every minute.",
+        code: `import { Map } from "@/components/ui/map";
+import { DayNightTerminator } from "@/components/ui/flight";
+
+export function WorldNow() {
+  return (
+    <Map center={[150, 25]} zoom={1.4} renderWorldCopies>
+      {/* No time prop: tracks the current time */}
+      <DayNightTerminator />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Mark sunrise and sunset on a route",
+        body: "Give FlightRoute a sunEvents option with the departure time and the time in the air. It samples the great circle as the aircraft would fly it, finds each moment the sun crosses the horizon, and drops a marker there with the time after takeoff and the side of the aircraft the sun is on.\n\nLeave durationMinutes out and it uses the same distance-based estimate as the route tooltip. By default the horizon is the standard sunrise definition (-0.833°); pass horizon: -4 to match what passengers see from cruising altitude, a few minutes earlier.",
+        code: `<FlightRoute
+  from="TPE"
+  to="LAX"
+  showAirports
+  showLabel
+  sunEvents={{
+    departure: "2026-12-17T15:40:00Z", // 23:40 in Taipei
+    durationMinutes: 690,
+  }}
+/>`,
+      },
+      {
+        title: "Move the clock with the flight",
+        body: "Drive the terminator's time and the route's animation progress from the same value. Because both use the same sun model, the aircraft crosses the night edge right where the sunrise marker sits.",
+        code: `const departure = new Date("2026-12-17T15:40:00Z").getTime();
+const durationMinutes = 690;
+const [progress, setProgress] = useState(0.35);
+const time = departure + progress * durationMinutes * 60_000;
+
+<Map center={[180, 30]} zoom={1.5} renderWorldCopies>
+  <DayNightTerminator time={time} />
+  <FlightRoute
+    from="TPE"
+    to="LAX"
+    animate={{ progress }}
+    sunEvents={{ departure, durationMinutes }}
+  />
+</Map>`,
+      },
+      {
+        title: "Use the events in your own UI",
+        body: "onEventsChange hands you the computed events, so you can list them beside the map or mark them on a timeline. Outside React, getRouteSunEvents returns the same data for any two airports, which is handy for a seat-picker hint or a server-rendered itinerary.",
+        code: `import { getRouteSunEvents } from "@/components/ui/flight";
+
+const events = getRouteSunEvents("LHR", "SIN", {
+  departure: "2026-12-17T21:10:00Z",
+  durationMinutes: 770,
+});
+// [{ type: "sunrise", minutesAfterDeparture: 351, side: "left",
+//    coordinates: [64.1, 40.5], progress: 0.46, time: Date }]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useEffect, useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  DayNightTerminator,
+  FlightRoute,
+  type SunEvent,
+} from "@/components/ui/flight";
+
+const FLIGHT = {
+  from: "TPE",
+  to: "LAX",
+  departure: "2026-12-17T15:40:00Z",
+  durationMinutes: 690,
+};
+
+function formatElapsed(minutes: number) {
+  const total = Math.round(minutes);
+  return \`\${Math.floor(total / 60)}h \${String(total % 60).padStart(2, "0")}m\`;
+}
+
+export function DayNightFlightMap() {
+  const [progress, setProgress] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [events, setEvents] = useState<SunEvent[]>([]);
+
+  const departure = new Date(FLIGHT.departure).getTime();
+  const elapsed = progress * FLIGHT.durationMinutes;
+  const time = departure + elapsed * 60_000;
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(
+      () => setProgress((value) => (value >= 1 ? 0 : Math.min(1, value + 0.004))),
+      60,
+    );
+    return () => clearInterval(timer);
+  }, [playing]);
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map center={[180, 30]} zoom={1.5} renderWorldCopies>
+        <DayNightTerminator time={time} />
+        <FlightRoute
+          from={FLIGHT.from}
+          to={FLIGHT.to}
+          showAirports
+          showLabel
+          animate={{ progress }}
+          sunEvents={{
+            departure: FLIGHT.departure,
+            durationMinutes: FLIGHT.durationMinutes,
+            onEventsChange: setEvents,
+          }}
+        />
+      </Map>
+      <div className="absolute bottom-4 left-4 w-[360px] rounded-xl border bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur">
+        <div className="flex justify-between font-mono text-xs">
+          <span>{formatElapsed(elapsed)} after takeoff</span>
+          <span>{new Date(time).toISOString().slice(11, 16)} UTC</span>
+        </div>
+        <input
+          type="range"
+          aria-label="Flight progress"
+          min={0}
+          max={1000}
+          value={Math.round(progress * 1000)}
+          onChange={(event) => {
+            setPlaying(false);
+            setProgress(Number(event.target.value) / 1000);
+          }}
+          className="mt-2 w-full"
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          {events
+            .map(
+              (event) =>
+                \`\${event.type === "sunrise" ? "Sunrise" : "Sunset"} at \${formatElapsed(event.minutesAfterDeparture)} on the \${event.side}\`,
+            )
+            .join(" · ")}
+        </p>
+      </div>
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "jet-stream-flight-map",
+    title: "Show the Jet Stream and Tailwinds on a React Flight Map",
+    navTitle: "Jet Stream Flight Map",
+    description:
+      "Draw live 250 hPa jet-stream winds on a React flight map with JetStreamLayer, and show why the eastbound leg is faster: outbound and return tailwind or headwind with the estimated time difference.",
+    intro:
+      "A great-circle line looks the same in both directions, yet TPE to NRT is often an hour shorter than the way back. The reason is the jet stream, a river of wind near cruising altitude. JetStreamLayer fetches the 250 hPa wind from Open-Meteo's public GFS forecast, with no API key, and draws it as speed shading with moving streamlines. FlightRoute's windsAloft option samples the same wind along the route and puts the tailwind, headwind and time difference in its tooltip.",
+    keywords: [
+      "jet stream map react",
+      "wind map maplibre",
+      "tailwind headwind flight time",
+      "why are eastbound flights faster",
+      "open-meteo 250 hPa wind",
+    ],
+    components: [
+      { name: "JetStreamLayer", href: "/docs/flight#jet-stream-layer" },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: JetStreamFlightDemo,
+    demoNote:
+      "Live GFS forecast for the current hour. Hover the route for the tooltip. Times are cruise at 480 kt over the great circle; real return flights route around the jet core, so read the difference as an upper bound.",
+    steps: [
+      {
+        title: "Draw the jet stream",
+        body: "JetStreamLayer requests the wind on a grid over bounds and shades it by speed: clear below 50 kt, then blue through violet to rose at 200 kt, so only the jet itself stands out. Streamline particles drift with the wind on a canvas over the map and stay anchored to the ground as you pan.\n\nOpen-Meteo counts every grid point against its free daily quota, so keep bounds to the area you show. The default grid is about 300 points. Let east pass 180 to cross the date line.",
+        code: `import { Map } from "@/components/ui/map";
+import { JetStreamLayer } from "@/components/ui/flight";
+
+export function PacificJetStream() {
+  return (
+    <Map center={[170, 35]} zoom={2} renderWorldCopies>
+      {/* [west, south, east, north]: 105°E to 110°W */}
+      <JetStreamLayer bounds={[105, 5, 250, 65]} />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Add tailwind and headwind to the route",
+        body: "Pass windsAloft to FlightRoute. It samples ten points along the great circle, splits the wind at each into the component along the aircraft's heading, and times both legs at a 480 kt cruise. Hover the route and the tooltip shows each leg's mean tailwind or headwind, its time, and how much longer the return takes.",
+        code: `<FlightRoute
+  from="TPE"
+  to="NRT"
+  tripType="round-trip"
+  showAirports
+  showLabel
+  windsAloft
+/>`,
+      },
+      {
+        title: "Use the numbers in your own UI",
+        body: "onWindsChange hands you the outbound and return summaries, including every sample, so you can show them beside the map. Outside React, compareRouteWinds returns the same comparison for any two points.",
+        code: `import { compareRouteWinds } from "@/components/ui/flight";
+
+const { outbound, inbound, differenceMinutes } = await compareRouteWinds(
+  [121.23, 25.08], // TPE
+  [140.39, 35.77], // NRT
+);
+// outbound.meanAlongTrack: 128 (kt tailwind)
+// inbound.meanAlongTrack: -128 (kt headwind)
+// differenceMinutes: 85`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  FlightRoute,
+  JetStreamLayer,
+  type RouteWindComparison,
+} from "@/components/ui/flight";
+
+function formatMinutes(minutes: number) {
+  const total = Math.round(Math.abs(minutes));
+  return \`\${Math.floor(total / 60)}h \${String(total % 60).padStart(2, "0")}m\`;
+}
+
+export function JetStreamFlightMap() {
+  const [winds, setWinds] = useState<RouteWindComparison | null>(null);
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map center={[132, 30]} zoom={3.2} renderWorldCopies>
+        <JetStreamLayer bounds={[105, 5, 165, 52]} />
+        <FlightRoute
+          from="TPE"
+          to="NRT"
+          tripType="round-trip"
+          showAirports
+          showLabel
+          windsAloft={{ onWindsChange: setWinds }}
+        />
+      </Map>
+      {winds && (
+        <div className="absolute bottom-4 left-4 rounded-xl border bg-white/95 px-3 py-2 font-mono text-xs shadow-sm">
+          <p>
+            TPE → NRT: {Math.round(winds.outbound.meanAlongTrack)} kt,{" "}
+            {formatMinutes(winds.outbound.windMinutes)}
+          </p>
+          <p>
+            NRT → TPE: {Math.round(winds.inbound.meanAlongTrack)} kt,{" "}
+            {formatMinutes(winds.inbound.windMinutes)}
+          </p>
+          <p>Return takes {formatMinutes(winds.differenceMinutes)} longer</p>
+        </div>
+      )}
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "window-seat-guide",
+    title: "Build a Window Seat Guide: Which Side of the Plane to Sit On",
+    navTitle: "Window Seat Guide",
+    description:
+      "Tell passengers which window to look out of: WindowViewGuide marks sunrise, sunset, landmarks passed in daylight and aurora stretches along a timed flight, then recommends seat A or K.",
+    intro:
+      "Which side should you sit on to see Mt Fuji, the sunrise or the northern lights? WindowViewGuide flies the great circle at a departure time and speed, works out the bearing of the sun, nearby landmarks and the auroral oval relative to the aircraft's heading, and puts each one in the left or right window. It all runs in the browser with no API.",
+    keywords: [
+      "which side of the plane to sit",
+      "window seat guide",
+      "see mt fuji from plane",
+      "sunrise side of plane",
+      "northern lights from plane",
+    ],
+    components: [
+      { name: "WindowViewGuide", href: "/docs/flight#window-view-guide" },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+      { name: "DayNightTerminator", href: "/docs/flight#day-night-terminator" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: WindowViewGuideDemo,
+    demoNote:
+      "Move the departure time and watch the sunrise, landmarks and recommended side change. Click an event to jump the aircraft there. Schedules are illustrative.",
+    steps: [
+      {
+        title: "Add the guide to a route",
+        body: "Render WindowViewGuide next to a FlightRoute with the same airports and a departure time. It marks each event where the aircraft is when it happens, with the time after takeoff and an L or R badge, and draws a panel with the timeline and the recommended seat.\n\nLeave durationMinutes out and it estimates the time from the great-circle distance at speedKmh (850 km/h by default).",
+        code: `import { Map } from "@/components/ui/map";
+import { FlightRoute, WindowViewGuide } from "@/components/ui/flight";
+
+export function TpeNrtSeatGuide() {
+  return (
+    <Map center={[130, 30]} zoom={3}>
+      <FlightRoute from="TPE" to="NRT" showAirports />
+      <WindowViewGuide
+        from="TPE"
+        to="NRT"
+        departure="2026-12-19T00:30:00Z" // 08:30 in Taipei
+        durationMinutes={190}
+      />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "How left and right are decided",
+        body: "For each target the guide takes its compass bearing from the aircraft and subtracts the heading. Between 0° and 180° it is out the right window, otherwise the left. A landmark the route passes right over counts for both sides.\n\nSunrise and sunset reuse the day/night sun model. Landmarks are kept only when the closest approach is within maxLandmarkDistanceKm (150 km by default) and the sun is up there at that moment. Aurora is flagged on stretches where the sky is dark (sun below -12°) and the geomagnetic latitude is 60° or more; the auroral oval sits near 67°, so the guide looks poleward below it and equatorward above it.",
+      },
+      {
+        title: "Bring your own landmarks and seat letters",
+        body: "The built-in WINDOW_VIEW_LANDMARKS list covers well-known mountains, volcanoes, ranges and ice sheets. Pass landmarks to replace it or extend it. Large features take a radiusKm, so the distance is measured to their edge.\n\nThe recommendation scores each side (sunrise and sunset 2, landmarks their weight, aurora 2 plus its hours) and returns the seat letter for the winner. A and K fit most widebodies; pass seatLetters for a narrowbody's A and F.",
+        code: `import {
+  WINDOW_VIEW_LANDMARKS,
+  WindowViewGuide,
+  type WindowViewLandmark,
+} from "@/components/ui/flight";
+
+const landmarks: WindowViewLandmark[] = [
+  ...WINDOW_VIEW_LANDMARKS,
+  { id: "taipei-101", name: "Taipei 101", coordinates: [121.5645, 25.034], kind: "city", weight: 2 },
+];
+
+<WindowViewGuide
+  from="KHH"
+  to="TPE"
+  departure="2026-12-19T01:00:00Z"
+  landmarks={landmarks}
+  seatLetters={{ left: "A", right: "F" }}
+/>`,
+      },
+      {
+        title: "Put the timeline next to the map",
+        body: "Set panel={false} and use onGuideChange to render WindowViewTimeline wherever you like, such as below the map on a phone. Pass progress to draw the aircraft's position on the track, and onSelectEvent to jump to an event. Outside React, getRouteWindowView returns the same data for a seat-map hint or a booking email.",
+        code: `import { getRouteWindowView } from "@/components/ui/flight";
+
+const guide = getRouteWindowView("SFO", "LHR", {
+  departure: "2026-12-19T23:00:00Z",
+  durationMinutes: 630,
+});
+guide?.recommendedSeat; // "K"
+guide?.events.map((event) => [event.kind, event.side]);
+// [["sunset", "left"], ["aurora", "right"], ["sunrise", "right"]]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  FlightRoute,
+  WindowViewGuide,
+  WindowViewTimeline,
+  type WindowViewGuideResult,
+} from "@/components/ui/flight";
+
+const FLIGHT = {
+  from: "SFO",
+  to: "LHR",
+  departure: "2026-12-19T23:00:00Z",
+  durationMinutes: 630,
+};
+
+export function WindowSeatGuide() {
+  const [progress, setProgress] = useState(0);
+  const [guide, setGuide] = useState<WindowViewGuideResult | null>(null);
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
+      <div className="h-[420px] overflow-hidden rounded-xl">
+        <Map center={[-60, 55]} zoom={1.8}>
+          <FlightRoute
+            from={FLIGHT.from}
+            to={FLIGHT.to}
+            showAirports
+            animate={{ progress }}
+          />
+          <WindowViewGuide
+            {...FLIGHT}
+            progress={progress}
+            panel={false}
+            onGuideChange={setGuide}
+          />
+        </Map>
+      </div>
+      <div className="space-y-3">
+        <input
+          type="range"
+          aria-label="Flight progress"
+          min={0}
+          max={1000}
+          value={Math.round(progress * 1000)}
+          onChange={(event) => setProgress(Number(event.target.value) / 1000)}
+          className="w-full"
+        />
+        {guide && (
+          <WindowViewTimeline
+            guide={guide}
+            progress={progress}
+            onSelectEvent={(event) => setProgress(event.progress)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "etops-diversion-map",
+    title: "Draw ETOPS Diversion Areas for Twin-Engine Flights in React",
+    navTitle: "ETOPS Diversion Map",
+    description:
+      "Show where a twin-engine flight can and cannot reach a diversion airport in time. EtopsLayer draws ETOPS 60, 120, 180 or 330-minute circles around alternates, flags the stretches of a route beyond the limit, and shows the nearest alternate as you hover.",
+    intro:
+      "A great-circle line hides the rule that shapes every oceanic twin-engine flight: an A350, 787, 777 or A321XLR must stay within a set flying time of a diversion airport on one engine. ETOPS approvals set that time at 60, 120, 180 or 330 minutes. EtopsLayer turns it into circles around each alternate, checks a route against them, and colors the parts that fall outside. Everything is computed in the browser from flightcn's airport list, with no API.",
+    keywords: [
+      "etops map",
+      "etops 180 map",
+      "etops react component",
+      "twin engine diversion airport map",
+      "maplibre etops layer",
+      "extended range twin operations visualization",
+    ],
+    components: [
+      { name: "EtopsLayer", href: "/docs/flight#etops-layer" },
+      { name: "FlightAirport", href: "/docs/flight#flight-airport" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: EtopsDiversionDemo,
+    demoNote:
+      "Switch ETOPS levels to see the red stretches grow or vanish. Hover the route, or drag the slider, to see the nearest alternate and the one-engine diversion time. Distances are in still air at 420 knots, so this is a visual approximation, not flight planning.",
+    steps: [
+      {
+        title: "Draw the circles",
+        body: "Each circle is the area an aircraft can reach from an alternate within the ETOPS time on one engine: minutes ÷ 60 × one-engine cruise speed. At the default 420 knots, ETOPS 120 is about 1,560 km and ETOPS 180 about 2,330 km.\n\nPass your alternates as IATA codes, [longitude, latitude] pairs, or { name, coordinates } for airfields that are not in the airport list. Leave them out and the layer uses ETOPS_ALTERNATES, a global spread of common oceanic and polar alternates.",
+        code: `import { Map } from "@/components/ui/map";
+import { EtopsLayer } from "@/components/ui/flight";
+
+export function NorthPacificAlternates() {
+  return (
+    <Map projection={{ type: "globe" }} center={[-170, 45]} zoom={1.6}>
+      <EtopsLayer
+        etopsMinutes={180}
+        speedKnots={420}
+        alternates={[
+          "ANC",
+          "HNL",
+          "NRT",
+          "CTS",
+          { name: "CDB", coordinates: [-162.7254, 55.2056] },
+          { name: "SYA", coordinates: [174.1136, 52.7123] },
+        ]}
+      />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Check a route",
+        body: 'Add from and to and the layer samples the great circle, finds the nearest alternate at each point, and draws the route in red wherever that diversion would take longer than the ETOPS time. The route\'s own origin and destination count as alternates too; turn that off with includeEndpoints={false}.\n\ncircles="route" draws only the circles of the alternates the route actually leans on, which keeps the map readable with a long alternate list.',
+        code: `<EtopsLayer
+  from="TPE"
+  to="SFO"
+  etopsMinutes={120}
+  circles="route"
+/>`,
+      },
+      {
+        title: "Read the diversion as you hover",
+        body: "Hovering the route shows the nearest alternate, the one-engine flying time to it and the distance, with a dashed line to the airport and its circle outlined. On touch screens, or to drive it from your own UI, pass progress (0 to 1) to pin the readout to a point along the route.",
+        code: `const [progress, setProgress] = useState(0.5);
+
+<EtopsLayer from="SYD" to="SCL" etopsMinutes={180} progress={progress} />
+<input
+  type="range"
+  min={0}
+  max={1}
+  step={0.001}
+  value={progress}
+  onChange={(event) => setProgress(Number(event.target.value))}
+/>`,
+      },
+      {
+        title: "Use the analysis in your own UI",
+        body: "onAnalysisChange hands you the result, or null once the route is removed: every sample with its nearest alternate and diversion time, the stretches beyond the limit, the worst point and whether the route is within the limit throughout. analyzeEtopsRoute returns the same data outside a map, for a table or a test. It ships in the client-side flight module, so call it from client code rather than a Server Component.",
+        code: `import { analyzeEtopsRoute } from "@/components/ui/flight";
+
+const analysis = analyzeEtopsRoute("SYD", "SCL", { etopsMinutes: 180 });
+analysis.compliant; // false
+analysis.worst?.nearest?.name; // "CHC"
+analysis.exceedances;
+// [{ startProgress: 0.38, endProgress: 0.79, lengthKm: 4752, maxDiversionMinutes: 318 }]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  ETOPS_LEVELS,
+  EtopsLayer,
+  FlightAirport,
+  type EtopsRouteAnalysis,
+} from "@/components/ui/flight";
+
+const ROUTE = { from: "TPE", to: "SFO" };
+
+export function EtopsDiversionMap() {
+  const [etopsMinutes, setEtopsMinutes] = useState(120);
+  const [progress, setProgress] = useState(0.5);
+  const [analysis, setAnalysis] = useState<EtopsRouteAnalysis | null>(null);
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map center={[-175, 42]} zoom={1.8} renderWorldCopies>
+        <EtopsLayer
+          from={ROUTE.from}
+          to={ROUTE.to}
+          etopsMinutes={etopsMinutes}
+          circles="route"
+          progress={progress}
+          onAnalysisChange={setAnalysis}
+        />
+        <FlightAirport code={ROUTE.from} />
+        <FlightAirport code={ROUTE.to} />
+      </Map>
+      <div className="absolute top-3 left-3 flex gap-1.5">
+        {ETOPS_LEVELS.map((level) => (
+          <button
+            key={level}
+            type="button"
+            onClick={() => setEtopsMinutes(level)}
+            className={
+              level === etopsMinutes
+                ? "rounded-full bg-slate-950 px-2.5 py-1 text-xs text-white"
+                : "rounded-full border bg-white px-2.5 py-1 text-xs"
+            }
+          >
+            ETOPS {level}
+          </button>
+        ))}
+      </div>
+      <div className="absolute bottom-4 left-4 w-[320px] rounded-lg border bg-white/95 px-3 py-2 font-mono text-xs shadow-sm">
+        {analysis && (
+          <p>
+            {analysis.compliant
+              ? \`Within ETOPS \${etopsMinutes} all the way\`
+              : \`\${Math.round(analysis.outsideShare * 100)}% of the route is beyond \${etopsMinutes} min\`}
+          </p>
+        )}
+        <input
+          type="range"
+          aria-label="Point along the route"
+          min={0}
+          max={1}
+          step={0.001}
+          value={progress}
+          onChange={(event) => setProgress(Number(event.target.value))}
+          className="mt-2 w-full"
+        />
       </div>
     </div>
   );

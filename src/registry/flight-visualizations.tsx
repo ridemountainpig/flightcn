@@ -23,13 +23,40 @@ import {
 
 import type { AirportRef } from "./flight-airports";
 import { resolveAirport } from "./flight-airports-utils";
+import {
+  getSubsolarPoint,
+  getTerminatorLine,
+  type SunTime,
+} from "./flight-sun";
+import {
+  fetchWindField,
+  sampleWindField,
+  type WindField,
+  type WindFieldBounds,
+  type WindPressureLevel,
+} from "./flight-wind";
+import {
+  ETOPS_ALTERNATES,
+  ETOPS_DEFAULT_SPEED_KNOTS,
+  analyzeEtopsPath,
+  getEtopsRadiusKm,
+  getEtopsAlternateKey,
+  getEtopsLimitCrossing,
+  getEtopsSampleAt,
+  greatCircleDistanceKm,
+  sampleGreatCircle,
+  type EtopsAlternate,
+  type EtopsAlternateInput,
+  type EtopsRouteAnalysis,
+  type EtopsRouteSample,
+} from "./flight-etops";
 
 type Coordinates = [number, number];
 type RouteGeometry =
   | { type: "LineString"; coordinates: Coordinates[] }
   | { type: "MultiLineString"; coordinates: Coordinates[][] };
 
-type GeoJsonFeature = {
+export type GeoJsonFeature = {
   type: "Feature";
   properties: Record<string, unknown>;
   geometry:
@@ -39,12 +66,12 @@ type GeoJsonFeature = {
     | { type: "MultiPolygon"; coordinates: Coordinates[][][] };
 };
 
-type GeoJsonCollection = {
+export type GeoJsonCollection = {
   type: "FeatureCollection";
   features: GeoJsonFeature[];
 };
 
-type OverlayLayer = {
+export type OverlayLayer = {
   id: string;
   source: string;
   type: "line" | "circle" | "symbol" | "fill";
@@ -1387,6 +1414,543 @@ function FlightRange({
   ) : null;
 }
 
+export type EtopsLayerProps = {
+  /** ETOPS approval in minutes of one-engine flying time: 60, 120, 180, 330… */
+  etopsMinutes: number;
+  /** One-engine-inoperative cruise speed in knots, still air (default: 420) */
+  speedKnots?: number;
+  /**
+   * Diversion airports: IATA codes, [longitude, latitude] pairs, or
+   * `{ name, coordinates }`. Defaults to `ETOPS_ALTERNATES`, a global spread
+   * of common oceanic and polar alternates.
+   */
+  alternates?: readonly EtopsAlternateInput[];
+  /** Route origin. With `to`, the route is checked against the limit. */
+  from?: AirportRef;
+  /** Route destination */
+  to?: AirportRef;
+  /** Count the route's own origin and destination as alternates (default: true) */
+  includeEndpoints?: boolean;
+  /**
+   * Which coverage circles to draw: every alternate, only alternates that are
+   * the nearest one somewhere on the route, or none (default: "all")
+   */
+  circles?: "all" | "route" | "none";
+  /** Coverage circle color (default: "#0284c7") */
+  color?: string;
+  /** Opacity of each circle's fill (default: 0.06) */
+  fillOpacity?: number;
+  /** Route color where an alternate is within the limit (default: "#0f172a") */
+  routeColor?: string;
+  /** Route and readout color beyond the limit (default: "#dc2626") */
+  warningColor?: string;
+  /** Route line width in px (default: 3) */
+  routeWidth?: number;
+  /** Draw a dot at each alternate (default: true) */
+  showAlternates?: boolean;
+  /** Label alternates with their code (default: true) */
+  showLabels?: boolean;
+  /** Show the nearest alternate when the pointer moves along the route (default: true) */
+  interactive?: boolean;
+  /**
+   * Pin the diversion readout to a point on the route, 0 to 1. The pointer
+   * overrides it while hovering.
+   */
+  progress?: number;
+  /** Points sampled along the route (default: 256) */
+  samples?: number;
+  /** Vertices per coverage circle (default: 96) */
+  steps?: number;
+  /** Unique identifier for the layer's sources and layers */
+  id?: string;
+  /** Called with the route analysis whenever it changes; null when there is no route */
+  onAnalysisChange?: (analysis: EtopsRouteAnalysis | null) => void;
+};
+
+function resolveEtopsAlternate(
+  input: EtopsAlternateInput,
+): EtopsAlternate | null {
+  if (typeof input === "string") {
+    const coordinates = resolveRef(input);
+    return coordinates ? { name: input.toUpperCase(), coordinates } : null;
+  }
+  if (Array.isArray(input)) {
+    return { name: routeLabel(input as Coordinates), coordinates: input };
+  }
+  return { name: input.name, coordinates: input.coordinates };
+}
+
+export type EtopsRouteAnalysisOptions = {
+  etopsMinutes: number;
+  speedKnots?: number;
+  /** Defaults to `ETOPS_ALTERNATES` */
+  alternates?: readonly EtopsAlternateInput[];
+  /** Count the origin and destination as alternates (default: true) */
+  includeEndpoints?: boolean;
+  /** Points sampled along the route (default: 256) */
+  samples?: number;
+};
+
+/**
+ * Check a great-circle route between two airports against an ETOPS limit
+ * outside React: the same analysis `EtopsLayer` draws.
+ */
+function analyzeEtopsRoute(
+  from: AirportRef,
+  to: AirportRef,
+  {
+    etopsMinutes,
+    speedKnots = ETOPS_DEFAULT_SPEED_KNOTS,
+    alternates = ETOPS_ALTERNATES,
+    includeEndpoints = true,
+    samples = 256,
+  }: EtopsRouteAnalysisOptions,
+): EtopsRouteAnalysis {
+  const fromCoordinates = resolveAirport(from);
+  const toCoordinates = resolveAirport(to);
+  const inputs = includeEndpoints ? [...alternates, from, to] : alternates;
+  const seen = new Set<string>();
+  const resolved: EtopsAlternate[] = [];
+  for (const input of inputs) {
+    const alternate = resolveEtopsAlternate(input);
+    if (!alternate || seen.has(getEtopsAlternateKey(alternate))) continue;
+    seen.add(getEtopsAlternateKey(alternate));
+    resolved.push(alternate);
+  }
+  return analyzeEtopsPath(
+    sampleGreatCircle(fromCoordinates, toCoordinates, samples),
+    resolved,
+    { etopsMinutes, speedKnots },
+  );
+}
+
+function formatDiversionMinutes(minutes: number) {
+  if (!Number.isFinite(minutes)) return "–";
+  const total = Math.round(minutes);
+  const hours = Math.floor(total / 60);
+  return hours > 0
+    ? `${hours}h ${String(total % 60).padStart(2, "0")}m`
+    : `${total} min`;
+}
+
+/**
+ * ETOPS diversion areas for twin-engine aircraft: a circle around every
+ * alternate airport sized by the approved one-engine flying time, plus an
+ * optional route coloured where it strays beyond that time.
+ */
+function EtopsLayer({
+  etopsMinutes,
+  speedKnots = ETOPS_DEFAULT_SPEED_KNOTS,
+  alternates = ETOPS_ALTERNATES,
+  from,
+  to,
+  includeEndpoints = true,
+  circles = "all",
+  color = "#0284c7",
+  fillOpacity = 0.06,
+  routeColor = "#0f172a",
+  warningColor = "#dc2626",
+  routeWidth = 3,
+  showAlternates = true,
+  showLabels = true,
+  interactive = true,
+  progress,
+  samples = 256,
+  steps = 96,
+  id: propId,
+  onAnalysisChange,
+}: EtopsLayerProps) {
+  const { map, isLoaded } = useMap();
+  const autoId = useId();
+  const id = propId ?? autoId;
+  const sourceId = `etops-source-${id}`;
+  const probeSourceId = `etops-probe-source-${id}`;
+  const fillLayerId = `etops-fill-${id}`;
+  const outlineLayerId = `etops-outline-${id}`;
+  const routeLayerId = `etops-route-${id}`;
+  const hitLayerId = `etops-route-hit-${id}`;
+  const dotLayerId = `etops-alternate-${id}`;
+  const probeCircleLayerId = `etops-probe-circle-${id}`;
+  const probeLineLayerId = `etops-probe-line-${id}`;
+
+  const alternatesSignature = JSON.stringify(alternates);
+  const fromKey = from === undefined ? null : normalizeRefKey(from);
+  const toKey = to === undefined ? null : normalizeRefKey(to);
+
+  const resolvedAlternates = useMemo(() => {
+    const list: EtopsAlternate[] = [];
+    const seen = new Set<string>();
+    const add = (alternate: EtopsAlternate | null) => {
+      if (!alternate || seen.has(getEtopsAlternateKey(alternate))) return;
+      seen.add(getEtopsAlternateKey(alternate));
+      list.push(alternate);
+    };
+    for (const input of alternates) add(resolveEtopsAlternate(input));
+    if (includeEndpoints) {
+      for (const key of [fromKey, toKey]) {
+        const coordinates = key ? resolveRefKey(key) : null;
+        if (!key || !coordinates) continue;
+        add({
+          name: key.startsWith("code:")
+            ? key.slice(5)
+            : routeLabel(coordinates),
+          coordinates,
+        });
+      }
+    }
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alternatesSignature, includeEndpoints, fromKey, toKey]);
+
+  const analysis = useMemo<EtopsRouteAnalysis | null>(() => {
+    const fromCoordinates = fromKey ? resolveRefKey(fromKey) : null;
+    const toCoordinates = toKey ? resolveRefKey(toKey) : null;
+    if (!fromCoordinates || !toCoordinates) return null;
+    return analyzeEtopsPath(
+      sampleGreatCircle(fromCoordinates, toCoordinates, samples),
+      resolvedAlternates,
+      { etopsMinutes, speedKnots },
+    );
+  }, [fromKey, toKey, samples, resolvedAlternates, etopsMinutes, speedKnots]);
+
+  const onAnalysisChangeRef = useRef(onAnalysisChange);
+  useEffect(() => {
+    onAnalysisChangeRef.current = onAnalysisChange;
+  });
+  useEffect(() => {
+    // null tells the caller the route was removed.
+    onAnalysisChangeRef.current?.(analysis);
+  }, [analysis]);
+
+  const radiusKm = getEtopsRadiusKm(etopsMinutes, speedKnots);
+  const circleAlternates = useMemo(() => {
+    if (circles === "none") return [];
+    if (circles === "route" && analysis) return analysis.usedAlternates;
+    return resolvedAlternates;
+  }, [analysis, circles, resolvedAlternates]);
+
+  const data = useMemo<GeoJsonCollection>(() => {
+    const features: GeoJsonFeature[] = [];
+    for (const alternate of circleAlternates) {
+      const circle = geodesicCircleGeometry(
+        alternate.coordinates,
+        radiusKm,
+        steps,
+      );
+      features.push(
+        {
+          type: "Feature",
+          properties: { kind: "area", name: alternate.name },
+          geometry: { type: "MultiPolygon", coordinates: circle.polygons },
+        },
+        {
+          type: "Feature",
+          properties: { kind: "outline", name: alternate.name },
+          geometry: circle.outline,
+        },
+      );
+    }
+
+    if (analysis && analysis.samples.length > 1) {
+      // Split the route into runs that are inside or beyond the limit. Runs
+      // meet at the interpolated point where the limit is crossed, the same
+      // estimate the analysis uses for its exceedance stretches.
+      let run: Coordinates[] = [];
+      let runWithin = analysis.samples[0].withinLimit;
+      let previous = analysis.samples[0];
+      const pushRun = () => {
+        if (run.length < 2) return;
+        features.push({
+          type: "Feature",
+          properties: { kind: "route", within: runWithin },
+          geometry: coordinatesToGeometry(run),
+        });
+      };
+      for (const sample of analysis.samples) {
+        if (sample.withinLimit !== runWithin) {
+          const t = getEtopsLimitCrossing(
+            previous,
+            sample,
+            analysis.etopsMinutes,
+          );
+          const crossing: Coordinates = [
+            previous.coordinates[0] +
+              (sample.coordinates[0] - previous.coordinates[0]) * t,
+            previous.coordinates[1] +
+              (sample.coordinates[1] - previous.coordinates[1]) * t,
+          ];
+          run.push(crossing);
+          pushRun();
+          run = [crossing, sample.coordinates];
+          runWithin = sample.withinLimit;
+        } else {
+          run.push(sample.coordinates);
+        }
+        previous = sample;
+      }
+      pushRun();
+    }
+
+    if (showAlternates) {
+      const shown = circles === "route" ? circleAlternates : resolvedAlternates;
+      for (const alternate of shown) {
+        features.push({
+          type: "Feature",
+          properties: { kind: "alternate", name: alternate.name },
+          geometry: {
+            type: "Point",
+            coordinates: [
+              normalizeLongitude(alternate.coordinates[0]),
+              alternate.coordinates[1],
+            ],
+          },
+        });
+      }
+    }
+    return { type: "FeatureCollection", features };
+  }, [
+    analysis,
+    circleAlternates,
+    circles,
+    radiusKm,
+    resolvedAlternates,
+    showAlternates,
+    steps,
+  ]);
+
+  const layers = useMemo<OverlayLayer[]>(
+    () => [
+      {
+        id: fillLayerId,
+        source: sourceId,
+        type: "fill",
+        filter: ["==", ["get", "kind"], "area"],
+        // The outline layer draws each circle's edge, so antialiasing only
+        // adds a faint seam where a circle is split at the antimeridian.
+        paint: {
+          "fill-color": color,
+          "fill-opacity": fillOpacity,
+          "fill-antialias": false,
+        },
+      },
+      {
+        id: outlineLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "outline"],
+        paint: {
+          "line-color": color,
+          "line-opacity": 0.45,
+          "line-width": 1,
+        },
+      },
+      {
+        id: routeLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "route"],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["case", ["get", "within"], routeColor, warningColor],
+          "line-width": routeWidth,
+        },
+      },
+      {
+        id: hitLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "route"],
+        paint: {
+          "line-color": "#000000",
+          "line-opacity": 0,
+          "line-width": Math.max(16, routeWidth * 4),
+        },
+      },
+      {
+        id: dotLayerId,
+        source: sourceId,
+        type: "circle",
+        filter: ["==", ["get", "kind"], "alternate"],
+        paint: {
+          "circle-radius": 3,
+          "circle-color": color,
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.25,
+        },
+      },
+    ],
+    [
+      color,
+      dotLayerId,
+      fillLayerId,
+      fillOpacity,
+      hitLayerId,
+      outlineLayerId,
+      routeColor,
+      routeLayerId,
+      routeWidth,
+      sourceId,
+      warningColor,
+    ],
+  );
+  useGeoJsonOverlay(sourceId, data, layers);
+
+  // Pointer probe: the route sample nearest the cursor.
+  const [hoverProgress, setHoverProgress] = useState<number | null>(null);
+  const hasRoute = analysis !== null;
+  const samplesRef = useRef(analysis?.samples ?? []);
+  useEffect(() => {
+    samplesRef.current = analysis?.samples ?? [];
+  }, [analysis]);
+
+  useEffect(() => {
+    if (!map || !isLoaded || !interactive || !hasRoute) return;
+    const onMove = (event: MapLibreGL.MapLayerMouseEvent) => {
+      const cursor: Coordinates = [event.lngLat.lng, event.lngLat.lat];
+      let best: EtopsRouteSample | null = null;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      for (const sample of samplesRef.current) {
+        const distance = greatCircleDistanceKm(cursor, sample.coordinates);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = sample;
+        }
+      }
+      map.getCanvas().style.cursor = "crosshair";
+      setHoverProgress(best ? best.progress : null);
+    };
+    const onLeave = () => {
+      map.getCanvas().style.cursor = "";
+      setHoverProgress(null);
+    };
+    map.on("mousemove", hitLayerId, onMove);
+    map.on("mouseleave", hitLayerId, onLeave);
+    return () => {
+      map.off("mousemove", hitLayerId, onMove);
+      map.off("mouseleave", hitLayerId, onLeave);
+      map.getCanvas().style.cursor = "";
+      // Fall back to the pinned progress once hovering can no longer end.
+      setHoverProgress(null);
+    };
+  }, [hasRoute, hitLayerId, interactive, isLoaded, map]);
+
+  const probeProgress = hoverProgress ?? progress ?? null;
+  const probe =
+    analysis && probeProgress !== null
+      ? getEtopsSampleAt(analysis, probeProgress)
+      : null;
+
+  const probeData = useMemo<GeoJsonCollection>(() => {
+    if (!probe?.nearest) return EMPTY_COLLECTION;
+    const circle = geodesicCircleGeometry(
+      probe.nearest.coordinates,
+      radiusKm,
+      steps,
+    );
+    return {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { kind: "active" },
+          geometry: circle.outline,
+        },
+        {
+          type: "Feature",
+          properties: { kind: "connector" },
+          geometry: coordinatesToGeometry(
+            sampleGreatCircle(probe.coordinates, probe.nearest.coordinates, 48),
+          ),
+        },
+      ],
+    };
+  }, [probe, radiusKm, steps]);
+
+  const probeColor = probe?.withinLimit === false ? warningColor : routeColor;
+  const probeLayers = useMemo<OverlayLayer[]>(
+    () => [
+      {
+        id: probeCircleLayerId,
+        source: probeSourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "active"],
+        paint: { "line-color": color, "line-width": 2, "line-opacity": 0.9 },
+      },
+      {
+        id: probeLineLayerId,
+        source: probeSourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "connector"],
+        layout: { "line-cap": "round" },
+        paint: {
+          "line-color": probeColor,
+          "line-width": 1.75,
+          "line-dasharray": [2, 1.5],
+        },
+      },
+    ],
+    [color, probeCircleLayerId, probeColor, probeLineLayerId, probeSourceId],
+  );
+  useGeoJsonOverlay(probeSourceId, probeData, probeLayers);
+
+  const labelled =
+    showAlternates && showLabels
+      ? circles === "route" || analysis
+        ? (analysis?.usedAlternates ?? circleAlternates)
+        : resolvedAlternates
+      : [];
+
+  return (
+    <>
+      {labelled.map((alternate) => (
+        <MapMarker
+          key={getEtopsAlternateKey(alternate)}
+          longitude={normalizeLongitude(alternate.coordinates[0])}
+          latitude={alternate.coordinates[1]}
+        >
+          <MarkerContent className="pointer-events-none">
+            <MarkerLabel
+              position="bottom"
+              className="mt-1.5 font-mono text-[9px] tracking-wide text-slate-600"
+            >
+              {alternate.name}
+            </MarkerLabel>
+          </MarkerContent>
+        </MapMarker>
+      ))}
+      {probe?.nearest ? (
+        <MapMarker
+          longitude={normalizeLongitude(probe.coordinates[0])}
+          latitude={probe.coordinates[1]}
+        >
+          <MarkerContent className="pointer-events-none">
+            <div
+              className="size-3 rounded-full border-2 border-white shadow-md"
+              style={{ backgroundColor: probeColor }}
+            />
+            <MarkerLabel
+              position="top"
+              className="rounded-md border border-black/10 bg-white/95 px-2 py-1 font-mono text-[10px] text-slate-700 shadow-sm"
+            >
+              <span className="font-semibold text-slate-950">
+                {probe.nearest.name}
+              </span>{" "}
+              · {formatDiversionMinutes(probe.diversionMinutes)} ·{" "}
+              {Math.round(probe.diversionKm).toLocaleString("en-US")} km
+              {probe.withinLimit ? null : (
+                <span className="font-semibold" style={{ color: warningColor }}>
+                  {" "}
+                  · over {etopsMinutes} min
+                </span>
+              )}
+            </MarkerLabel>
+          </MarkerContent>
+        </MapMarker>
+      ) : null}
+    </>
+  );
+}
+
 export type AircraftTrailPosition = {
   longitude: number;
   latitude: number;
@@ -2176,11 +2740,794 @@ function FlightFlow({
   return null;
 }
 
+export type DayNightTerminatorProps = {
+  /**
+   * Moment to draw: a Date, ISO string, or Unix milliseconds. When omitted,
+   * the layer follows the current time and refreshes every `refreshInterval`.
+   */
+  time?: SunTime;
+  /** Optional unique identifier for this layer */
+  id?: string;
+  /** Night shade color (default: "#0b1533") */
+  color?: string;
+  /** Opacity of the darkest part of the night, from 0 to 1 (default: 0.32) */
+  opacity?: number;
+  /**
+   * Shade civil, nautical and astronomical twilight as progressively darker
+   * bands instead of one flat night polygon (default: true).
+   */
+  twilight?: boolean;
+  /** Draw the day/night line itself (default: true) */
+  showLine?: boolean;
+  /** Mark the point where the sun is directly overhead (default: true) */
+  showSun?: boolean;
+  /** Refresh interval in ms when `time` is omitted (default: 60000) */
+  refreshInterval?: number;
+};
+
+/** Twilight steps: sun elevation thresholds in degrees below the horizon. */
+const TWILIGHT_DEPTHS = [0, 6, 12, 18] as const;
+const DEGREE_KM = (Math.PI * EARTH_RADIUS_KM) / 180;
+
+function useCurrentTime(enabled: boolean, interval: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!enabled) return;
+    // Catch up at once when live mode starts after a controlled `time`.
+    const catchUp = setTimeout(() => setNow(Date.now()), 0);
+    const timer = setInterval(
+      () => setNow(Date.now()),
+      Math.max(1000, interval),
+    );
+    return () => {
+      clearTimeout(catchUp);
+      clearInterval(timer);
+    };
+  }, [enabled, interval]);
+  return now;
+}
+
+function SunGlyph() {
+  return (
+    <svg aria-hidden="true" width={22} height={22} viewBox="0 0 24 24">
+      <circle
+        cx="12"
+        cy="12"
+        r="5"
+        fill="#f59e0b"
+        stroke="#fff"
+        strokeWidth="1.5"
+      />
+      {Array.from({ length: 8 }, (_, index) => {
+        const angle = (index * Math.PI) / 4;
+        return (
+          <line
+            key={index}
+            x1={12 + Math.cos(angle) * 7.6}
+            y1={12 + Math.sin(angle) * 7.6}
+            x2={12 + Math.cos(angle) * 10.4}
+            y2={12 + Math.sin(angle) * 10.4}
+            stroke="#f59e0b"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+/**
+ * Shades the night side of the Earth for a given moment. Render it before
+ * routes so it sits underneath them.
+ */
+function DayNightTerminator({
+  time,
+  id: propId,
+  color = "#0b1533",
+  opacity = 0.32,
+  twilight = true,
+  showLine = true,
+  showSun = true,
+  refreshInterval = 60_000,
+}: DayNightTerminatorProps) {
+  const autoId = useId();
+  const id = propId ?? autoId;
+  const sourceId = `day-night-source-${id}`;
+  const fillLayerId = `day-night-fill-${id}`;
+  const lineLayerId = `day-night-line-${id}`;
+  const now = useCurrentTime(time === undefined, refreshInterval);
+
+  let timestamp = now;
+  if (time !== undefined) {
+    timestamp =
+      time instanceof Date ? time.getTime() : new Date(time).getTime();
+  }
+  const validTime = !Number.isNaN(timestamp);
+  if (!validTime) console.warn(`DayNightTerminator: invalid time "${time}"`);
+
+  const subsolar = useMemo(
+    () => (validTime ? getSubsolarPoint(timestamp) : null),
+    [timestamp, validTime],
+  );
+
+  const data = useMemo<GeoJsonCollection>(() => {
+    if (!subsolar) return EMPTY_COLLECTION;
+    const terminator = getTerminatorLine(timestamp);
+    const nightRing = closeRing([
+      ...terminator.coordinates,
+      [180, terminator.nightPole],
+      [-180, terminator.nightPole],
+    ]);
+    const depths = twilight ? TWILIGHT_DEPTHS : ([0] as const);
+    // Stacked bands compound, so each one takes a share that adds up to
+    // `opacity` where all of them overlap.
+    const bandOpacity = 1 - Math.pow(1 - clamp(opacity), 1 / depths.length);
+    const antisolar: Coordinates = [
+      normalizeLongitude(subsolar.longitude + 180),
+      -subsolar.latitude,
+    ];
+
+    const features: GeoJsonFeature[] = depths.map((depth) => ({
+      type: "Feature",
+      properties: { kind: "night", depth, opacity: bandOpacity },
+      geometry:
+        depth === 0
+          ? { type: "Polygon", coordinates: [nightRing] }
+          : {
+              type: "MultiPolygon",
+              coordinates: geodesicCircleGeometry(
+                antisolar,
+                (90 - depth) * DEGREE_KM,
+                180,
+              ).polygons,
+            },
+    }));
+    features.push({
+      type: "Feature",
+      properties: { kind: "line" },
+      geometry: { type: "LineString", coordinates: terminator.coordinates },
+    });
+    return { type: "FeatureCollection", features };
+  }, [opacity, subsolar, timestamp, twilight]);
+
+  const layers = useMemo<OverlayLayer[]>(
+    () => [
+      {
+        id: fillLayerId,
+        source: sourceId,
+        type: "fill",
+        filter: ["==", ["get", "kind"], "night"],
+        paint: {
+          "fill-color": color,
+          "fill-opacity": ["get", "opacity"],
+          "fill-antialias": false,
+        },
+      },
+      {
+        id: lineLayerId,
+        source: sourceId,
+        type: "line",
+        filter: ["==", ["get", "kind"], "line"],
+        layout: { visibility: showLine ? "visible" : "none" },
+        paint: {
+          "line-color": colorWithAlpha(color, 0.45),
+          "line-width": 1,
+          "line-dasharray": [3, 2],
+        },
+      },
+    ],
+    [color, fillLayerId, lineLayerId, showLine, sourceId],
+  );
+  useGeoJsonOverlay(sourceId, data, layers);
+
+  if (!showSun || !subsolar) return null;
+  return (
+    <MapMarker longitude={subsolar.longitude} latitude={subsolar.latitude}>
+      <MarkerContent className="cursor-default">
+        <SunGlyph />
+      </MarkerContent>
+    </MapMarker>
+  );
+}
+
+export type JetStreamColorStop = {
+  /** Wind speed, in knots */
+  speed: number;
+  color: string;
+  /** Opacity at this speed, from 0 to 1 */
+  opacity: number;
+};
+
+export type JetStreamLayerProps = {
+  /**
+   * Area to fetch, as [west, south, east, north] in degrees. `east` may pass
+   * 180 to cross the antimeridian, e.g. [100, 10, 250, 65] for the North
+   * Pacific. Default: the whole world, on a coarse grid.
+   */
+  bounds?: WindFieldBounds;
+  /** Forecast moment: a Date, ISO string, or Unix milliseconds (default: now) */
+  time?: SunTime;
+  /** Pressure level in hPa: 250 is the core of the jet stream (default: 250) */
+  pressureLevel?: WindPressureLevel;
+  /** Grid spacing in degrees (default: about 600 points over `bounds`) */
+  step?: number;
+  /** A wind field you already have; skips the Open-Meteo request */
+  field?: WindField;
+  /** Optional unique identifier for this layer */
+  id?: string;
+  /** Shade the map by wind speed (default: true) */
+  showSpeed?: boolean;
+  /** Opacity of the wind-speed shading, from 0 to 1 (default: 0.55) */
+  speedOpacity?: number;
+  /** Speed-to-color ramp for the shading (default: clear below 50 kt, to rose at 200 kt) */
+  colorStops?: readonly JetStreamColorStop[];
+  /** Draw moving streamlines that follow the wind (default: true) */
+  showStreamlines?: boolean;
+  /** Streamline color (default: "#0f172a") */
+  streamlineColor?: string;
+  /** Streamline opacity, from 0 to 1 (default: 0.5) */
+  streamlineOpacity?: number;
+  /** Number of streamline particles (default: 900) */
+  particleCount?: number;
+  /** Multiplier for how fast the streamlines move (default: 1) */
+  speedFactor?: number;
+  /**
+   * Animate the streamlines (default: true). When false, or when the user
+   * prefers reduced motion, they are drawn once as still traces.
+   */
+  animate?: boolean;
+  /** Called with the wind field once it is loaded */
+  onLoad?: (field: WindField) => void;
+  /** Called when the wind field cannot be fetched */
+  onError?: (error: Error) => void;
+};
+
+const JET_STREAM_COLOR_STOPS: readonly JetStreamColorStop[] = [
+  { speed: 50, color: "#7dd3fc", opacity: 0 },
+  { speed: 80, color: "#38bdf8", opacity: 0.35 },
+  { speed: 110, color: "#3b82f6", opacity: 0.55 },
+  { speed: 140, color: "#8b5cf6", opacity: 0.7 },
+  { speed: 170, color: "#d946ef", opacity: 0.8 },
+  { speed: 200, color: "#f43f5e", opacity: 0.9 },
+];
+
+const WORLD_WIND_BOUNDS: WindFieldBounds = [-180, -75, 180, 80];
+const TRANSPARENT_PIXEL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+function parseHexColor(color: string): [number, number, number] {
+  const hex = color.trim().replace("#", "");
+  const full =
+    hex.length === 3
+      ? hex
+          .split("")
+          .map((channel) => channel + channel)
+          .join("")
+      : hex.slice(0, 6);
+  const value = Number.parseInt(full, 16);
+  if (Number.isNaN(value)) return [0, 0, 0];
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/** RGBA for a wind speed, interpolated along the color stops. */
+function jetStreamColor(
+  speed: number,
+  stops: readonly JetStreamColorStop[],
+): [number, number, number, number] {
+  if (stops.length === 0) return [0, 0, 0, 0];
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (speed <= first.speed)
+    return [...parseHexColor(first.color), first.opacity];
+  if (speed >= last.speed) return [...parseHexColor(last.color), last.opacity];
+  const upper = stops.findIndex((stop) => stop.speed >= speed);
+  const a = stops[upper - 1];
+  const b = stops[upper];
+  const t = (speed - a.speed) / Math.max(1e-6, b.speed - a.speed);
+  const ca = parseHexColor(a.color);
+  const cb = parseHexColor(b.color);
+  return [
+    ca[0] + (cb[0] - ca[0]) * t,
+    ca[1] + (cb[1] - ca[1]) * t,
+    ca[2] + (cb[2] - ca[2]) * t,
+    a.opacity + (b.opacity - a.opacity) * t,
+  ];
+}
+
+function mercatorY(latitude: number) {
+  return Math.log(Math.tan(Math.PI / 4 + (latitude * Math.PI) / 360));
+}
+
+function inverseMercatorY(y: number) {
+  return ((2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180) / Math.PI;
+}
+
+/**
+ * Paint the wind speed into an image laid out in Mercator rows, so the image
+ * source can stretch it linearly between its corners.
+ */
+function renderWindSpeedImage(
+  field: WindField,
+  stops: readonly JetStreamColorStop[],
+) {
+  const [west, south, east, north] = field.bounds;
+  const width = Math.min(1024, Math.max(64, field.columns * 8));
+  const top = mercatorY(north);
+  const bottom = mercatorY(south);
+  const height = Math.min(
+    1024,
+    Math.max(
+      64,
+      Math.round((width * (top - bottom)) / (((east - west) * Math.PI) / 180)),
+    ),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const image = context.createImageData(width, height);
+  for (let y = 0; y < height; y += 1) {
+    const latitude = inverseMercatorY(
+      top - ((y + 0.5) / height) * (top - bottom),
+    );
+    for (let x = 0; x < width; x += 1) {
+      const longitude = west + ((x + 0.5) / width) * (east - west);
+      const wind = sampleWindField(field, longitude, latitude);
+      if (!wind) continue;
+      const [r, g, b, a] = jetStreamColor(wind.speed, stops);
+      const offset = (y * width + x) * 4;
+      image.data[offset] = r;
+      image.data[offset + 1] = g;
+      image.data[offset + 2] = b;
+      image.data[offset + 3] = a * 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return {
+    url: canvas.toDataURL("image/png"),
+    coordinates: [
+      [west, north],
+      [east, north],
+      [east, south],
+      [west, south],
+    ] as [Coordinates, Coordinates, Coordinates, Coordinates],
+  };
+}
+
+function useWindField(
+  enabled: boolean,
+  bounds: WindFieldBounds,
+  timestamp: number,
+  pressureLevel: WindPressureLevel,
+  step: number | undefined,
+  onError: ((error: Error) => void) | undefined,
+) {
+  const [field, setField] = useState<WindField | null>(null);
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  });
+  const boundsKey = bounds.join(",");
+  // Forecasts are hourly, so a new hour is the only time change worth a fetch.
+  const hour = Math.round(timestamp / 3_600_000);
+
+  useEffect(() => {
+    if (!enabled || Number.isNaN(hour)) return;
+    const controller = new AbortController();
+    fetchWindField(boundsKey.split(",").map(Number) as WindFieldBounds, {
+      time: new Date(hour * 3_600_000),
+      pressureLevel,
+      step,
+      signal: controller.signal,
+    })
+      .then(setField)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const resolved =
+          error instanceof Error ? error : new Error(String(error));
+        if (onErrorRef.current) onErrorRef.current(resolved);
+        else console.warn("JetStreamLayer:", resolved);
+      });
+    return () => controller.abort();
+  }, [enabled, boundsKey, hour, pressureLevel, step]);
+
+  return field;
+}
+
+type Particle = {
+  longitude: number;
+  latitude: number;
+  age: number;
+  life: number;
+};
+
+/**
+ * Wind particles drawn on a canvas laid over the map. They move in longitude
+ * and latitude, so they stay put on the ground as the map pans and zooms.
+ */
+function useWindStreamlines(
+  map: MapLibreGL.Map | null,
+  isLoaded: boolean,
+  field: WindField | null,
+  {
+    enabled,
+    color,
+    opacity,
+    particleCount,
+    speedFactor,
+    animate,
+  }: {
+    enabled: boolean;
+    color: string;
+    opacity: number;
+    particleCount: number;
+    speedFactor: number;
+    animate: boolean;
+  },
+) {
+  useEffect(() => {
+    if (!map || !isLoaded || !field || !enabled) return;
+    const glCanvas = map.getCanvas();
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.cssText =
+      "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;";
+    glCanvas.after(canvas);
+    const context = canvas.getContext("2d");
+    if (!context) {
+      canvas.remove();
+      return;
+    }
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const moving = animate && !reducedMotion;
+    const [red, green, blue] = parseHexColor(color);
+    const [west, south, east, north] = field.bounds;
+    const count = Math.max(0, Math.round(particleCount));
+    let width = 0;
+    let height = 0;
+
+    const resize = () => {
+      const ratio = window.devicePixelRatio || 1;
+      width = glCanvas.clientWidth;
+      height = glCanvas.clientHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.lineCap = "butt";
+    };
+
+    /** Screen position of a point, on the world copy nearest the map center. */
+    const project = (longitude: number, latitude: number) => {
+      const centerLongitude = map.getCenter().lng;
+      const shifted =
+        longitude + 360 * Math.round((centerLongitude - longitude) / 360);
+      return map.project([shifted, latitude]);
+    };
+
+    const onScreen = (point: { x: number; y: number }) =>
+      point.x >= -20 &&
+      point.y >= -20 &&
+      point.x <= width + 20 &&
+      point.y <= height + 20;
+
+    const spawn = (particle: Particle) => {
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        particle.longitude = west + Math.random() * (east - west);
+        particle.latitude = south + Math.random() * (north - south);
+        if (onScreen(project(particle.longitude, particle.latitude))) break;
+      }
+      particle.age = 0;
+      particle.life = 40 + Math.random() * 80;
+    };
+
+    const particles: Particle[] = Array.from({ length: count }, () => {
+      const particle = { longitude: 0, latitude: 0, age: 0, life: 0 };
+      return particle;
+    });
+
+    /** Advance one particle; returns its speed or null if it left the field. */
+    const advance = (particle: Particle) => {
+      const wind = sampleWindField(
+        field,
+        particle.longitude,
+        particle.latitude,
+      );
+      if (!wind) return null;
+      // About 1.8 px per frame at 150 kt, whatever the zoom.
+      const degreesPerPixel = 360 / (512 * Math.pow(2, map.getZoom()));
+      const scale = 0.012 * speedFactor * degreesPerPixel;
+      const cosLatitude = Math.max(
+        0.2,
+        Math.cos((particle.latitude * Math.PI) / 180),
+      );
+      particle.longitude += (wind.u * scale) / cosLatitude;
+      particle.latitude += wind.v * scale;
+      particle.age += 1;
+      return wind.speed;
+    };
+
+    const alphaFor = (speed: number) =>
+      opacity * clamp(0.25 + (speed - 30) / 150, 0.25, 1);
+
+    // Group segments into a few alpha buckets to keep draw calls low.
+    const BUCKETS = 4;
+    const drawSegments = (segments: number[][]) => {
+      segments.forEach((bucket, index) => {
+        if (bucket.length === 0) return;
+        context.strokeStyle = `rgba(${red},${green},${blue},${opacity * ((index + 1) / BUCKETS)})`;
+        context.beginPath();
+        for (let i = 0; i < bucket.length; i += 4) {
+          context.moveTo(bucket[i], bucket[i + 1]);
+          context.lineTo(bucket[i + 2], bucket[i + 3]);
+        }
+        context.stroke();
+      });
+    };
+    const bucketOf = (speed: number) =>
+      Math.min(
+        BUCKETS - 1,
+        Math.floor((alphaFor(speed) / Math.max(1e-6, opacity)) * BUCKETS),
+      );
+
+    const drawStill = () => {
+      context.clearRect(0, 0, width, height);
+      context.lineWidth = 1.1;
+      const segments: number[][] = Array.from({ length: BUCKETS }, () => []);
+      for (const particle of particles) {
+        spawn(particle);
+        let previous = project(particle.longitude, particle.latitude);
+        for (let stepIndex = 0; stepIndex < 24; stepIndex += 1) {
+          const speed = advance(particle);
+          if (speed === null) break;
+          const next = project(particle.longitude, particle.latitude);
+          if (Math.abs(next.x - previous.x) < 50)
+            segments[bucketOf(speed)].push(
+              previous.x,
+              previous.y,
+              next.x,
+              next.y,
+            );
+          previous = next;
+        }
+      }
+      drawSegments(segments);
+    };
+
+    let frame = 0;
+    let interacting = false;
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      if (interacting) {
+        context.clearRect(0, 0, width, height);
+        return;
+      }
+      // Fade the previous frame to leave short trails.
+      context.globalCompositeOperation = "destination-in";
+      context.fillStyle = "rgba(0,0,0,0.94)";
+      context.fillRect(0, 0, width, height);
+      context.globalCompositeOperation = "source-over";
+      context.lineWidth = 1;
+      const segments: number[][] = Array.from({ length: BUCKETS }, () => []);
+      for (const particle of particles) {
+        if (particle.age > particle.life) {
+          spawn(particle);
+          continue;
+        }
+        const before = project(particle.longitude, particle.latitude);
+        const speed = advance(particle);
+        if (speed === null) {
+          spawn(particle);
+          continue;
+        }
+        const after = project(particle.longitude, particle.latitude);
+        if (Math.abs(after.x - before.x) < 50)
+          segments[bucketOf(speed)].push(before.x, before.y, after.x, after.y);
+      }
+      drawSegments(segments);
+    };
+
+    const handleMoveStart = () => {
+      interacting = true;
+      context.clearRect(0, 0, width, height);
+    };
+    const handleMoveEnd = () => {
+      interacting = false;
+      if (moving) {
+        for (const particle of particles) spawn(particle);
+        particles.forEach((particle) => {
+          particle.age = Math.random() * particle.life;
+        });
+      } else {
+        drawStill();
+      }
+    };
+    const handleResize = () => {
+      resize();
+      if (!moving) drawStill();
+    };
+
+    resize();
+    if (moving) {
+      for (const particle of particles) {
+        spawn(particle);
+        particle.age = Math.random() * particle.life;
+      }
+      frame = requestAnimationFrame(tick);
+    } else {
+      drawStill();
+    }
+    map.on("movestart", handleMoveStart);
+    map.on("moveend", handleMoveEnd);
+    map.on("resize", handleResize);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      map.off("movestart", handleMoveStart);
+      map.off("moveend", handleMoveEnd);
+      map.off("resize", handleResize);
+      canvas.remove();
+    };
+  }, [
+    map,
+    isLoaded,
+    field,
+    enabled,
+    color,
+    opacity,
+    particleCount,
+    speedFactor,
+    animate,
+  ]);
+}
+
+/**
+ * Draws the jet-stream-level wind from Open-Meteo's public GFS forecast:
+ * a wind-speed shading under your routes and streamlines that follow the
+ * wind. Render it before routes so the shading sits underneath them.
+ */
+function JetStreamLayer({
+  bounds = WORLD_WIND_BOUNDS,
+  time,
+  pressureLevel = 250,
+  step,
+  field: fieldProp,
+  id: propId,
+  showSpeed = true,
+  speedOpacity = 0.55,
+  colorStops = JET_STREAM_COLOR_STOPS,
+  showStreamlines = true,
+  streamlineColor = "#0f172a",
+  streamlineOpacity = 0.5,
+  particleCount = 900,
+  speedFactor = 1,
+  animate = true,
+  onLoad,
+  onError,
+}: JetStreamLayerProps) {
+  const { map, isLoaded } = useMap();
+  const autoId = useId();
+  const id = propId ?? autoId;
+  const sourceId = `jet-stream-source-${id}`;
+  const layerId = `jet-stream-speed-${id}`;
+  const [startTime] = useState(() => Date.now());
+
+  let timestamp = startTime;
+  if (time !== undefined) {
+    timestamp =
+      time instanceof Date ? time.getTime() : new Date(time).getTime();
+  }
+
+  const fetched = useWindField(
+    !fieldProp,
+    bounds,
+    timestamp,
+    pressureLevel,
+    step,
+    onError,
+  );
+  const field = fieldProp ?? fetched;
+
+  const onLoadRef = useRef(onLoad);
+  useEffect(() => {
+    onLoadRef.current = onLoad;
+  });
+  useEffect(() => {
+    if (field) onLoadRef.current?.(field);
+  }, [field]);
+
+  // Add the raster layer at mount, before the wind arrives, so that it sits
+  // under any route added after this component.
+  useEffect(() => {
+    if (!map || !isLoaded || map.getSource(sourceId)) return;
+    map.addSource(sourceId, {
+      type: "image",
+      url: TRANSPARENT_PIXEL,
+      coordinates: [
+        [0, 1],
+        [1, 1],
+        [1, 0],
+        [0, 0],
+      ],
+    });
+    map.addLayer({
+      id: layerId,
+      type: "raster",
+      source: sourceId,
+      paint: {
+        "raster-opacity": speedOpacity,
+        "raster-fade-duration": 0,
+        "raster-resampling": "linear",
+      },
+    });
+    return () => {
+      try {
+        if (map.getLayer(layerId)) map.removeLayer(layerId);
+        if (map.getSource(sourceId)) map.removeSource(sourceId);
+      } catch {
+        // The map or its style may already be disposed.
+      }
+    };
+    // Opacity is updated below without remounting.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, isLoaded, sourceId, layerId]);
+
+  const stopsKey = JSON.stringify(colorStops);
+  const image = useMemo(() => {
+    if (!field || typeof document === "undefined") return null;
+    return renderWindSpeedImage(field, JSON.parse(stopsKey));
+  }, [field, stopsKey]);
+
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    const source = map.getSource(sourceId) as
+      | MapLibreGL.ImageSource
+      | undefined;
+    if (!source || !image) return;
+    source.updateImage({ url: image.url, coordinates: image.coordinates });
+  }, [map, isLoaded, sourceId, image]);
+
+  useEffect(() => {
+    if (!map || !isLoaded || !map.getLayer(layerId)) return;
+    map.setPaintProperty(layerId, "raster-opacity", clamp(speedOpacity));
+    map.setLayoutProperty(
+      layerId,
+      "visibility",
+      showSpeed ? "visible" : "none",
+    );
+  }, [map, isLoaded, layerId, speedOpacity, showSpeed]);
+
+  useWindStreamlines(map, isLoaded, field, {
+    enabled: showStreamlines,
+    color: streamlineColor,
+    opacity: clamp(streamlineOpacity),
+    particleCount,
+    speedFactor,
+    animate,
+  });
+
+  return null;
+}
+
 export {
   FlightTracker,
   FlightRouteLabel,
+  // Shared with flight-window-view-guide.tsx
+  useGeoJsonOverlay,
+  coordinatesToGeometry,
+  makeArcCoordinates,
+  resolveRef,
+  colorWithAlpha,
   FlightNetwork,
   FlightRange,
+  EtopsLayer,
+  analyzeEtopsRoute,
   AircraftTrail,
   FlightFlow,
+  DayNightTerminator,
+  JetStreamLayer,
 };
