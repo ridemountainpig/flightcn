@@ -178,6 +178,57 @@ export type FetchWindsAloftOptions = {
   fetcher?: typeof fetch;
 };
 
+/**
+ * Replies already fetched, by URL. Open-Meteo counts every point against a
+ * per-minute and per-day quota, so a remount or a second component asking for
+ * the same hour reuses the reply instead of spending it again.
+ */
+const responseCache = new Map<string, Promise<unknown>>();
+const RESPONSE_CACHE_SIZE = 24;
+
+async function fetchJson(
+  url: string,
+  fetcher: typeof fetch,
+  signal?: AbortSignal,
+) {
+  const response = await fetcher(url, { signal });
+  if (!response.ok) {
+    throw new Error(
+      `Open-Meteo request failed: ${response.status} ${await response.text()}`,
+    );
+  }
+  return response.json() as Promise<unknown>;
+}
+
+function requestOpenMeteo(
+  url: string,
+  fetcher: typeof fetch | undefined,
+  signal: AbortSignal | undefined,
+): Promise<unknown> {
+  // A custom fetcher may answer differently, so it bypasses the cache.
+  if (fetcher) return fetchJson(url, fetcher, signal);
+  let request = responseCache.get(url);
+  if (!request) {
+    request = fetchJson(url, fetch);
+    request.catch(() => responseCache.delete(url));
+    responseCache.set(url, request);
+    if (responseCache.size > RESPONSE_CACHE_SIZE) {
+      responseCache.delete(responseCache.keys().next().value as string);
+    }
+  }
+  if (!signal) return request;
+  // Aborting stops this caller waiting, not the shared request.
+  return new Promise((resolve, reject) => {
+    const abort = () =>
+      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    request
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
 type OpenMeteoHourly = {
   hourly: { time: string[] } & Record<string, (number | null)[] | string[]>;
 };
@@ -193,7 +244,7 @@ export async function fetchWindsAloft(
     time = new Date(),
     endpoint = "https://api.open-meteo.com/v1/gfs",
     signal,
-    fetcher = fetch,
+    fetcher,
   }: FetchWindsAloftOptions = {},
 ): Promise<WindSample[]> {
   if (points.length === 0) return [];
@@ -206,16 +257,18 @@ export async function fetchWindsAloft(
     wind_speed_unit: "kn",
     timezone: "GMT",
     timeformat: "unixtime",
-    past_days: "1",
-    forecast_days: "3",
   });
-  const response = await fetcher(`${endpoint}?${params}`, { signal });
-  if (!response.ok) {
-    throw new Error(
-      `Open-Meteo request failed: ${response.status} ${await response.text()}`,
-    );
-  }
-  const body = (await response.json()) as OpenMeteoHourly | OpenMeteoHourly[];
+  // Ask for just the hour that holds `time`, so a big grid stays a small reply.
+  const hour = new Date(Math.round(time.getTime() / 3_600_000) * 3_600_000)
+    .toISOString()
+    .slice(0, 13);
+  params.set("start_hour", `${hour}:00`);
+  params.set("end_hour", `${hour}:00`);
+  const body = (await requestOpenMeteo(
+    `${endpoint}?${params}`,
+    fetcher,
+    signal,
+  )) as OpenMeteoHourly | OpenMeteoHourly[];
   // A single location comes back as an object, several as an array.
   const locations = Array.isArray(body) ? body : [body];
   const target = time.getTime() / 1000;
@@ -331,4 +384,160 @@ export async function compareRouteWinds(
     inbound,
     differenceMinutes: inbound.windMinutes - outbound.windMinutes,
   };
+}
+
+/** [west, south, east, north] in degrees. `east` may exceed 180 to cross the antimeridian. */
+export type WindFieldBounds = [number, number, number, number];
+
+/**
+ * Wind on a regular longitude/latitude grid. Rows run north to south and
+ * columns west to east; `u` and `v` are the eastward and northward components
+ * in knots, indexed `row * columns + column`.
+ */
+export type WindField = {
+  bounds: WindFieldBounds;
+  /** Grid spacing, in degrees */
+  step: number;
+  columns: number;
+  rows: number;
+  u: Float32Array;
+  v: Float32Array;
+  speed: Float32Array;
+  /** Highest wind speed on the grid, in knots */
+  maxSpeed: number;
+  pressureLevel: WindPressureLevel;
+  /** The moment the field was requested for */
+  time: Date;
+};
+
+export type FetchWindFieldOptions = FetchWindsAloftOptions & {
+  /**
+   * Grid spacing in degrees. Default: the finest multiple of 0.5° that keeps
+   * the grid at about 300 points. Open-Meteo counts each point as one call
+   * against its free daily quota, so keep grids coarse.
+   */
+  step?: number;
+};
+
+/** Points sent in one Open-Meteo request, to keep the URL a safe length. */
+const WIND_FIELD_BATCH = 400;
+const WIND_FIELD_TARGET_POINTS = 300;
+
+function normalizeLongitude(longitude: number) {
+  return ((((longitude + 180) % 360) + 360) % 360) - 180;
+}
+
+/** Grid spacing that keeps `bounds` at about `target` points. */
+export function windFieldStep(
+  [west, south, east, north]: WindFieldBounds,
+  target = WIND_FIELD_TARGET_POINTS,
+) {
+  const area = Math.max(1, (east - west) * (north - south));
+  return Math.max(1, Math.ceil(Math.sqrt(area / target) * 2) / 2);
+}
+
+/** Eastward and northward components, in knots, of a meteorological wind. */
+export function windVector({ speed, direction }: WindSample) {
+  // The wind blows toward direction + 180.
+  return {
+    u: -speed * Math.sin(direction * DEG),
+    v: -speed * Math.cos(direction * DEG),
+  };
+}
+
+/**
+ * Fetch the wind at a pressure level on a grid covering `bounds`, from the
+ * same Open-Meteo GFS feed as `fetchWindsAloft`. Latitudes are clamped to
+ * ±85°, where a Mercator map ends.
+ */
+export async function fetchWindField(
+  bounds: WindFieldBounds,
+  { step: stepOption, ...options }: FetchWindFieldOptions = {},
+): Promise<WindField> {
+  const [west, rawSouth, rawEast, rawNorth] = bounds;
+  const south = Math.max(-85, rawSouth);
+  const north = Math.min(85, rawNorth);
+  const east = rawEast <= west ? rawEast + 360 : rawEast;
+  const step = stepOption ?? windFieldStep([west, south, east, north]);
+  const columns = Math.max(2, Math.round((east - west) / step) + 1);
+  const rows = Math.max(2, Math.round((north - south) / step) + 1);
+  const resolvedEast = west + (columns - 1) * step;
+  const resolvedSouth = north - (rows - 1) * step;
+
+  const points: Coordinates[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      points.push([
+        normalizeLongitude(west + column * step),
+        Math.max(-90, north - row * step),
+      ]);
+    }
+  }
+
+  const winds: WindSample[] = [];
+  for (let start = 0; start < points.length; start += WIND_FIELD_BATCH) {
+    const batch = await fetchWindsAloft(
+      points.slice(start, start + WIND_FIELD_BATCH),
+      options,
+    );
+    winds.push(...batch);
+  }
+
+  const u = new Float32Array(winds.length);
+  const v = new Float32Array(winds.length);
+  const speed = new Float32Array(winds.length);
+  let maxSpeed = 0;
+  winds.forEach((wind, index) => {
+    const vector = windVector(wind);
+    u[index] = vector.u;
+    v[index] = vector.v;
+    speed[index] = wind.speed;
+    maxSpeed = Math.max(maxSpeed, wind.speed);
+  });
+
+  return {
+    bounds: [west, resolvedSouth, resolvedEast, north],
+    step,
+    columns,
+    rows,
+    u,
+    v,
+    speed,
+    maxSpeed,
+    pressureLevel: options.pressureLevel ?? 250,
+    time: options.time ?? new Date(),
+  };
+}
+
+/**
+ * The wind at a point inside a field, interpolated between the four nearest
+ * grid points. Longitudes are matched modulo 360. Returns null outside the
+ * field.
+ */
+export function sampleWindField(
+  field: WindField,
+  longitude: number,
+  latitude: number,
+): { u: number; v: number; speed: number } | null {
+  const [west, south, east, north] = field.bounds;
+  if (latitude < south || latitude > north) return null;
+  let lng = longitude;
+  while (lng < west) lng += 360;
+  while (lng - 360 >= west) lng -= 360;
+  if (lng > east) return null;
+
+  const x = (lng - west) / field.step;
+  const y = (north - latitude) / field.step;
+  const column = Math.min(field.columns - 2, Math.floor(x));
+  const row = Math.min(field.rows - 2, Math.floor(y));
+  const fx = x - column;
+  const fy = y - row;
+  const index = row * field.columns + column;
+  const below = index + field.columns;
+  const mix = (values: Float32Array) =>
+    (values[index] * (1 - fx) + values[index + 1] * fx) * (1 - fy) +
+    (values[below] * (1 - fx) + values[below + 1] * fx) * fy;
+  const u = mix(field.u);
+  const v = mix(field.v);
+  return { u, v, speed: Math.hypot(u, v) };
 }
