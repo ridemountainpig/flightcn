@@ -120,7 +120,6 @@ export function JetStreamFlightDemo({ className }: { className?: string }) {
           showLabel
           width={2.5}
           opacity={0.95}
-          color="#0f172a"
           windsAloft={{
             onWindsChange: (value) => setWinds({ index: routeIndex, value }),
           }}

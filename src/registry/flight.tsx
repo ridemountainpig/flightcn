@@ -37,58 +37,8 @@ import {
   type RouteWindComparison,
   type WindPressureLevel,
 } from "./flight-wind";
+import { useFlightMapTheme } from "./flight-visualizations";
 export type { AirportInfo, AirportRef } from "./flight-airports";
-
-type FlightMapTheme = "light" | "dark";
-
-function getDocumentTheme(): FlightMapTheme | null {
-  if (typeof document === "undefined") return null;
-  if (document.documentElement.classList.contains("dark")) return "dark";
-  if (document.documentElement.classList.contains("light")) return "light";
-  return null;
-}
-
-function getSystemTheme(): FlightMapTheme {
-  if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
-
-/**
- * Resolves light/dark the same way as Map’s basemap: `html` class (e.g. next-themes)
- * or `prefers-color-scheme` when unset.
- */
-function useFlightMapTheme(): FlightMapTheme {
-  const [theme, setTheme] = useState<FlightMapTheme>(
-    () => getDocumentTheme() ?? getSystemTheme(),
-  );
-
-  useEffect(() => {
-    // The class can change between the first render and this effect (a page
-    // that set it unmounting during a client navigation), so re-read it.
-    const sync = () => setTheme(getDocumentTheme() ?? getSystemTheme());
-    sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const onSystem = (e: MediaQueryListEvent) => {
-      if (!getDocumentTheme()) setTheme(e.matches ? "dark" : "light");
-    };
-    mediaQuery.addEventListener("change", onSystem);
-
-    return () => {
-      observer.disconnect();
-      mediaQuery.removeEventListener("change", onSystem);
-    };
-  }, []);
-
-  return theme;
-}
 
 /** Default arc stroke on light basemap when `color` is omitted */
 const FLIGHT_ROUTE_COLOR_LIGHT = "#0a0a0a";

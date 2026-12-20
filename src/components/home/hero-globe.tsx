@@ -172,6 +172,7 @@ function GlobeMotion({ zoom, spin }: { zoom: number; spin: boolean }) {
     map.on("dragend", release);
     map.on("mouseup", release);
     map.on("touchend", release);
+    map.on("touchcancel", release);
     frame = requestAnimationFrame(tick);
 
     return () => {
@@ -183,15 +184,20 @@ function GlobeMotion({ zoom, spin }: { zoom: number; spin: boolean }) {
       map.off("dragend", release);
       map.off("mouseup", release);
       map.off("touchend", release);
+      map.off("touchcancel", release);
     };
   }, [map, isLoaded, spin]);
 
   return null;
 }
 
-/** Drag to turn the globe only with a mouse or pen; touch keeps scrolling. */
+/**
+ * Drag to turn the globe only on devices without a touchscreen: MapLibre's
+ * drag handler also takes touch pans, which would block page scrolling.
+ */
 function canDrag() {
-  return window.matchMedia("(pointer: fine)").matches;
+  return window.matchMedia("(pointer: fine) and (not (any-pointer: coarse))")
+    .matches;
 }
 
 /**
@@ -227,11 +233,19 @@ function GlobeStyle({
       });
     };
     apply();
+    // The globe never goes idle once it spins, so watch for the first frame
+    // whose basemap tiles are all in instead.
+    const onRender = () => {
+      if (!map.areTilesLoaded()) return;
+      map.off("render", onRender);
+      onFirstFrame();
+    };
     map.on("style.load", apply);
-    map.once("idle", onFirstFrame);
+    map.on("render", onRender);
+    onRender();
     return () => {
       map.off("style.load", apply);
-      map.off("idle", onFirstFrame);
+      map.off("render", onRender);
     };
   }, [map, isLoaded, theme, onFirstFrame]);
   return null;
@@ -241,8 +255,8 @@ function GlobeStyle({
  * The home hero's globe. Day: a white globe with amber routes. Night:
  * CARTO Dark Matter with NASA's Black Marble city lights. It spins slowly
  * and can be dragged. A plane with navigation lights flies TPE → SFO while
- * smaller traffic crosses the other side. The globe fades in once its first
- * frame (and, at night, the city lights) is drawn, so nothing pops in.
+ * smaller traffic crosses the other side. The globe fades in as soon as its
+ * basemap is drawn; the city lights then fade in on their own.
  */
 export function HeroGlobe() {
   const reducedMotion = useReducedMotion();
@@ -252,22 +266,21 @@ export function HeroGlobe() {
   const look = LOOK[theme];
 
   const [mapDrawn, setMapDrawn] = useState(false);
-  const [lightsDrawn, setLightsDrawn] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const onFirstFrame = useCallback(() => setMapDrawn(true), []);
 
-  // Never wait on the imagery for long: show the globe after 3 s regardless.
+  // Never wait on the tiles for long: show the globe after 1.5 s regardless.
   useEffect(() => {
-    const timer = setTimeout(() => setTimedOut(true), 3000);
+    const timer = setTimeout(() => setTimedOut(true), 1500);
     return () => clearTimeout(timer);
   }, []);
 
-  const visible = timedOut || (mapDrawn && (theme === "light" || lightsDrawn));
+  const visible = timedOut || mapDrawn;
 
   return (
     <div
       className={cn(
-        "h-full w-full transition-[opacity,transform] duration-[1200ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+        "h-full w-full transition-[opacity,transform] duration-[900ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
         visible ? "scale-100 opacity-100" : "scale-[0.97] opacity-0",
       )}
     >
@@ -296,8 +309,6 @@ export function HeroGlobe() {
             opacity={1}
             detail={4}
             threshold={0.1}
-            onLoad={() => setLightsDrawn(true)}
-            onError={() => setLightsDrawn(true)}
           />
         ) : null}
         {/* A wide, faint copy under each line reads as a glow. */}

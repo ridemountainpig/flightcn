@@ -10,6 +10,21 @@ function currentTheme(): ThemePreference {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
+/**
+ * A choice made on this page when it could not be saved (private mode).
+ * Shared by every mounted toggle, so the system theme never overrides it.
+ */
+let unsavedChoice: ThemePreference | null = null;
+
+function hasManualChoice() {
+  if (unsavedChoice) return true;
+  try {
+    return Boolean(localStorage.getItem(THEME_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 function applyTheme(theme: ThemePreference) {
   const root = document.documentElement.classList;
   root.remove("light", "dark");
@@ -21,11 +36,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const onSystem = (event: MediaQueryListEvent) => {
-      try {
-        if (localStorage.getItem(THEME_STORAGE_KEY)) return;
-      } catch {
-        // Storage unavailable: keep following the system.
-      }
+      if (hasManualChoice()) return;
       applyTheme(event.matches ? "dark" : "light");
     };
     media.addEventListener("change", onSystem);
@@ -40,8 +51,10 @@ export function ThemeToggle({ className }: { className?: string }) {
         applyTheme(next);
         try {
           localStorage.setItem(THEME_STORAGE_KEY, next);
+          unsavedChoice = null;
         } catch {
           // Private mode: the choice lasts for this page only.
+          unsavedChoice = next;
         }
       }}
       aria-label="Toggle day and night theme"

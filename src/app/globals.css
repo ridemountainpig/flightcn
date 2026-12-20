@@ -867,9 +867,10 @@ html[data-input="keyboard"] .nav-popover {
 }
 
 /* Aircraft lights: the strobes double-flash, the beacon pulses. */
+/* Lit and steady when not blinking (reduced motion). */
 .nav-strobe,
 .nav-beacon {
-  opacity: 0;
+  opacity: 1;
 }
 [data-blinking] .nav-strobe {
   animation: nav-strobe 1.6s steps(1, end) infinite;

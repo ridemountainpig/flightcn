@@ -7,4 +7,4 @@ export const THEME_STORAGE_KEY = "flightcn-theme";
  * system one, as a `light` or `dark` class on <html> so nothing flashes.
  * The map components read the same class.
  */
-export const themeInitScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE_KEY}");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var c=document.documentElement.classList;c.remove("light","dark");c.add(t)}catch(e){}})()`;
+export const themeInitScript = `(function(){var t=null;try{t=localStorage.getItem("${THEME_STORAGE_KEY}")}catch(e){}if(t!=="light"&&t!=="dark"){try{t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){t="light"}}var c=document.documentElement.classList;c.remove("light","dark");c.add(t)})()`;

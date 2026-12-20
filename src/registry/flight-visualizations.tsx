@@ -64,6 +64,67 @@ import {
   type AirspaceZoneInput,
 } from "./flight-airspace";
 
+type FlightMapTheme = "light" | "dark";
+
+function getDocumentTheme(): FlightMapTheme | null {
+  if (typeof document === "undefined") return null;
+  if (document.documentElement.classList.contains("dark")) return "dark";
+  if (document.documentElement.classList.contains("light")) return "light";
+  return null;
+}
+
+function getSystemTheme(): FlightMapTheme {
+  if (typeof window === "undefined") return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}
+
+/**
+ * Resolves light/dark the same way as Map’s basemap: `html` class (e.g. next-themes)
+ * or `prefers-color-scheme` when unset.
+ */
+export function useFlightMapTheme(): FlightMapTheme {
+  const [theme, setTheme] = useState<FlightMapTheme>(
+    () => getDocumentTheme() ?? getSystemTheme(),
+  );
+
+  useEffect(() => {
+    // The class can change between the first render and this effect (a page
+    // that set it unmounting during a client navigation), so re-read it.
+    const sync = () => setTheme(getDocumentTheme() ?? getSystemTheme());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSystem = (e: MediaQueryListEvent) => {
+      if (!getDocumentTheme()) setTheme(e.matches ? "dark" : "light");
+    };
+    mediaQuery.addEventListener("change", onSystem);
+
+    return () => {
+      observer.disconnect();
+      mediaQuery.removeEventListener("change", onSystem);
+    };
+  }, []);
+
+  return theme;
+}
+
+/** Default ink for routes drawn on a light basemap. */
+const ROUTE_INK_LIGHT = "#0f172a";
+/** Default ink for routes drawn on a dark basemap. */
+const ROUTE_INK_DARK = "#e8e8e8";
+
+/** The default route ink for the current basemap theme. */
+function useRouteInk(): string {
+  return useFlightMapTheme() === "dark" ? ROUTE_INK_DARK : ROUTE_INK_LIGHT;
+}
+
 type Coordinates = [number, number];
 type RouteGeometry =
   | { type: "LineString"; coordinates: Coordinates[] }
@@ -499,7 +560,7 @@ function FlightTracker({
   to,
   progress,
   id: propId,
-  completedColor = "#0f172a",
+  completedColor: completedColorProp,
   remainingColor = "#94a3b8",
   width = 3,
   showAirports = true,
@@ -512,6 +573,8 @@ function FlightTracker({
   iconSize = 26,
   npoints = 140,
 }: FlightTrackerProps) {
+  const routeInk = useRouteInk();
+  const completedColor = completedColorProp ?? routeInk;
   const autoId = useId();
   const id = propId ?? autoId;
   const sourceId = `flight-tracker-source-${id}`;
@@ -1482,7 +1545,7 @@ export type EtopsLayerProps = {
   color?: string;
   /** Opacity of each circle's fill (default: 0.06) */
   fillOpacity?: number;
-  /** Route color where an alternate is within the limit (default: "#0f172a") */
+  /** Route color where an alternate is within the limit (default: dark ink, light on a dark basemap) */
   routeColor?: string;
   /** Route and readout color beyond the limit (default: "#dc2626") */
   warningColor?: string;
@@ -1590,7 +1653,7 @@ function EtopsLayer({
   circles = "all",
   color = "#0284c7",
   fillOpacity = 0.06,
-  routeColor = "#0f172a",
+  routeColor: routeColorProp,
   warningColor = "#dc2626",
   routeWidth = 3,
   showAlternates = true,
@@ -1602,6 +1665,8 @@ function EtopsLayer({
   id: propId,
   onAnalysisChange,
 }: EtopsLayerProps) {
+  const routeInk = useRouteInk();
+  const routeColor = routeColorProp ?? routeInk;
   const { map, isLoaded } = useMap();
   const autoId = useId();
   const id = propId ?? autoId;
@@ -2021,7 +2086,7 @@ export type AirspaceAvoidanceLayerProps = {
   showWaypoints?: boolean;
   /** Show the extra distance, time and fuel on the detour (default: true) */
   showSummary?: boolean;
-  /** Detour color (default: "#0f172a") */
+  /** Detour color (default: dark ink, light on a dark basemap) */
   routeColor?: string;
   /** Great-circle color (default: "#64748b") */
   greatCircleColor?: string;
@@ -2123,7 +2188,7 @@ function AirspaceAvoidanceLayer({
   showZoneLabels = true,
   showWaypoints = true,
   showSummary = true,
-  routeColor = "#0f172a",
+  routeColor: routeColorProp,
   greatCircleColor = "#64748b",
   zoneColor = "#dc2626",
   zoneOpacity = 0.16,
@@ -2131,6 +2196,8 @@ function AirspaceAvoidanceLayer({
   id: propId,
   onAnalysisChange,
 }: AirspaceAvoidanceLayerProps) {
+  const routeInk = useRouteInk();
+  const routeColor = routeColorProp ?? routeInk;
   const autoId = useId();
   const id = propId ?? autoId;
   const sourceId = `airspace-source-${id}`;
