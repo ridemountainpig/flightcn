@@ -1700,7 +1700,11 @@ function FlightChaseCameraDocSection({
   const [chaseCamera, setChaseCamera] =
     useState<FlightChaseCameraPlayground>(DEFAULT_CHASE_CAMERA);
   const previewArgs = useMemo<ComponentPreviewArgs>(
-    () => ({ id: "flight-chase-camera", chaseCamera }),
+    () => ({
+      id: "flight-chase-camera",
+      chaseCamera,
+      onModeChange: (mode) => setChaseCamera((prev) => ({ ...prev, mode })),
+    }),
     [chaseCamera],
   );
   const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);

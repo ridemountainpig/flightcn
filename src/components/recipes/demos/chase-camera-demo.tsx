@@ -114,7 +114,13 @@ export function ChaseCameraDemo({ className }: { className?: string }) {
         <button
           type="button"
           onClick={() => setPlaying((value) => !value)}
-          className="shrink-0 rounded-full border border-black/10 bg-white px-2.5 py-1 text-slate-700 shadow-sm hover:bg-slate-50"
+          disabled={Boolean(reducedMotion)}
+          title={
+            reducedMotion
+              ? "Playback is off because your system asks for reduced motion. Drag the slider to move the flight."
+              : undefined
+          }
+          className="shrink-0 rounded-full border border-black/10 bg-white px-2.5 py-1 text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {playing && !reducedMotion ? "Pause" : "Play"}
         </button>

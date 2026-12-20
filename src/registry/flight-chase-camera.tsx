@@ -734,7 +734,9 @@ function FlightChaseCamera({
     let initialised = false;
     let lastZoom: number | null = null;
     let lastTime: number | null = null;
-    let applied: (CameraState & { offset: number }) | null = null;
+    let applied:
+      | (CameraState & { offset: number; width: number; height: number })
+      | null = null;
     let frame = 0;
 
     const tick = (now: number) => {
@@ -809,8 +811,9 @@ function FlightChaseCamera({
         camera.bearing + angleDelta(camera.bearing, goalBearing) * k,
       );
 
-      // Settled (paused, nothing left to ease): leave the map alone so it
-      // stops repainting.
+      // Settled (paused, nothing left to ease, same map size): leave the
+      // map alone so it stops repainting. A resize re-frames the offset.
+      const canvas = map.getCanvas();
       if (
         applied &&
         Math.abs(angleDelta(applied.center[0], camera.center[0])) < 1e-7 &&
@@ -818,7 +821,9 @@ function FlightChaseCamera({
         Math.abs(applied.zoom - camera.zoom) < 1e-5 &&
         Math.abs(angleDelta(applied.bearing, camera.bearing)) < 1e-4 &&
         Math.abs(applied.pitch - camera.pitch) < 1e-4 &&
-        applied.offset === currentShot.offset
+        applied.offset === currentShot.offset &&
+        applied.width === canvas.clientWidth &&
+        applied.height === canvas.clientHeight
       ) {
         lastZoom = map.getZoom();
         return;
@@ -829,6 +834,8 @@ function FlightChaseCamera({
         bearing: camera.bearing,
         pitch: camera.pitch,
         offset: currentShot.offset,
+        width: canvas.clientWidth,
+        height: canvas.clientHeight,
       };
 
       map.jumpTo({

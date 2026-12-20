@@ -333,9 +333,11 @@ function chaseCameraDocsRoute(play: FlightChaseCameraPlayground) {
 function ChaseCameraPreview({
   play,
   allowMotion,
+  onModeChange,
 }: {
   play: FlightChaseCameraPlayground;
   allowMotion: boolean;
+  onModeChange?: (mode: FlightChaseCameraMode) => void;
 }) {
   const { from, to } = chaseCameraDocsRoute(play);
   const [progress, setProgress] = useState(0.06);
@@ -365,12 +367,11 @@ function ChaseCameraPreview({
         showInfo={false}
       />
       <FlightChaseCamera
-        // A new mode from the playground controls starts a new shot.
-        key={play.mode}
         from={from}
         to={to}
         progress={progress}
-        defaultMode={play.mode}
+        mode={play.mode}
+        onModeChange={onModeChange}
         orbitSpeed={play.orbitSpeed}
         smoothing={play.smoothing}
         showControls={play.showControls}
@@ -395,7 +396,12 @@ export type ComponentPreviewArgs =
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
   | { id: "flight-time-zones"; timeZones: FlightTimeZonesPlayground }
-  | { id: "flight-chase-camera"; chaseCamera: FlightChaseCameraPlayground }
+  | {
+      id: "flight-chase-camera";
+      chaseCamera: FlightChaseCameraPlayground;
+      /** Keeps the playground in step with the mode buttons on the map. */
+      onModeChange?: (mode: FlightChaseCameraMode) => void;
+    }
   | { id: "satellite-orbit"; satellite: SatelliteOrbitPlayground }
   | { id: "satellite-orbits"; satellites: SatelliteOrbitPlayground };
 
@@ -406,7 +412,11 @@ export function renderComponentPreview(
   switch (args.id) {
     case "flight-chase-camera":
       return (
-        <ChaseCameraPreview play={args.chaseCamera} allowMotion={allowMotion} />
+        <ChaseCameraPreview
+          play={args.chaseCamera}
+          allowMotion={allowMotion}
+          onModeChange={args.onModeChange}
+        />
       );
     case "flight-time-zones": {
       const flight = timeZoneDocsFlight(args.timeZones);
@@ -774,7 +784,7 @@ export function buildSnippet(args: ComponentPreviewArgs): string {
     from="${from}"
     to="${to}"
     progress={progress}
-    defaultMode="${mode}"
+    mode="${mode}"
     orbitSpeed={${orbitSpeed}}
     smoothing={${smoothing}}
     showControls={${showControls}}
