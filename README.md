@@ -62,6 +62,8 @@ Airports resolve from a built-in [OurAirports](https://ourairports.com/data/) re
 - **Closed airspace.** [`AirspaceAvoidanceLayer`](https://flightcn.yencheng.dev/docs/flight#airspace-avoidance-layer) compares the great circle with the detour, with the extra distance, time and fuel.
 - **ETOPS.** [`EtopsLayer`](https://flightcn.yencheng.dev/docs/flight#etops-layer) draws diversion areas for twin-engine aircraft and flags the stretches beyond the limit.
 
+ETOPS and airspace results use still air, simplified borders and a constant speed and fuel burn. Treat them as a visual approximation, not flight planning.
+
 ## Also included
 
 - [`WindowViewGuide`](https://flightcn.yencheng.dev/docs/flight#window-view-guide): sunrise, sunset, landmarks and aurora per window side, with a recommended seat
@@ -73,7 +75,7 @@ Airports resolve from a built-in [OurAirports](https://ourairports.com/data/) re
 - [Recipes](https://flightcn.yencheng.dev/recipes) with a demo and full code, from a live flight tracker to a window seat guide
 - A [playground](https://flightcn.yencheng.dev/playground) that composes layers and copies the React code, and a free [flight passport](https://flightcn.yencheng.dev/passport) for your own flight history
 
-Works with maplibre-gl v5 and v6.
+Type-compatible with both maplibre-gl v5 and v6.
 
 ## Development
 
