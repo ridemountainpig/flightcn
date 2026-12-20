@@ -13,6 +13,7 @@ import {
 import { FlightAirport } from "@/registry/flight";
 import { searchAirports } from "@/lib/flight-airports-search";
 import { useResponsiveZoom } from "@/lib/map-responsive-zoom";
+import { ChapterKicker } from "@/components/chapter-kicker";
 
 export function AirportSearchSection() {
   const [query, setQuery] = useState("");
@@ -46,7 +47,9 @@ export function AirportSearchSection() {
     <section className="pt-20 sm:pt-28">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
-          <p className="section-kicker">Airport Search</p>
+          <ChapterKicker index={2} total={3}>
+            Airport search
+          </ChapterKicker>
           <h2 className="section-title mt-4">
             The world, three letters at a time.
           </h2>

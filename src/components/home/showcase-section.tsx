@@ -33,6 +33,7 @@ import {
   type ProductKey,
 } from "@/components/product-switcher";
 import { useResponsiveZoom } from "@/lib/map-responsive-zoom";
+import { ChapterKicker } from "@/components/chapter-kicker";
 
 const CUSTOM_SATELLITE_SVG_PATHS = {
   asteroid: "/showcase/asteroid.svg",
@@ -530,7 +531,9 @@ export function ShowcaseSection({
     <section id="showcase" className="scroll-mt-6 pt-20 sm:pt-28">
       <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="section-kicker">{copy.eyebrow}</p>
+          <ChapterKicker index={1} total={3}>
+            {copy.eyebrow}
+          </ChapterKicker>
           <h2 className="section-title mt-4 max-w-2xl">{copy.title}</h2>
           <p className="mt-3 max-w-2xl text-[15px] leading-7 text-slate-600">
             {copy.description}

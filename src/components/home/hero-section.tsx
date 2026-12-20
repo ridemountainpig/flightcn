@@ -55,7 +55,7 @@ export function HeroSection() {
           City lights from NASA Black Marble
           <ArrowRight size={13} aria-hidden="true" />
         </Link>
-        <h1 className="mt-7 text-[46px] leading-[0.98] font-semibold tracking-[-0.05em] text-slate-950 sm:text-[64px] xl:text-[80px]">
+        <h1 className="mt-7 text-[46px] leading-[0.98] font-semibold tracking-[-0.05em] text-slate-950 sm:text-[64px] xl:text-[80px] dark:[text-shadow:0_2px_30px_rgb(0_0_0/0.65)]">
           Every flight,
           <br />
           <span className="hero-headline-accent">beautifully mapped.</span>

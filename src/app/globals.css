@@ -278,7 +278,7 @@
   font-size: clamp(28px, 3vw, 42px);
   line-height: 1.15;
   letter-spacing: -0.045em;
-  font-weight: 500;
+  font-weight: 600;
 }
 /* Footer quotes the map frame: a graticule ruler stands in for the top border. */
 .footer-ruler {

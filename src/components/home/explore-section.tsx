@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 
 import { blocksConfig } from "@/components/blocks/blocks-config";
 import { recipesConfig } from "@/components/recipes/recipes-config";
+import { CopyButton } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
+import { ChapterKicker } from "@/components/chapter-kicker";
 
 /** A small great-circle arc between two airports, for tile artwork. */
 function ArcArt({ className }: { className?: string }) {
@@ -84,7 +86,9 @@ export function ExploreSection() {
 
   return (
     <section className="pt-20 sm:pt-28">
-      <p className="section-kicker">Explore</p>
+      <ChapterKicker index={3} total={3}>
+        Explore
+      </ChapterKicker>
       <h2 className="section-title mt-4 max-w-2xl">
         From one route to a whole product.
       </h2>
@@ -175,23 +179,45 @@ export function ExploreSection() {
 }
 
 /** The closing call to action, just above the footer. */
+const INSTALL_COMMAND = "npx shadcn@latest add @flightcn/flight";
+
+/**
+ * The launch video's last frame: the night limb of the Earth under the
+ * wordmark, one install command, and the way in.
+ */
 export function TakeoffSection() {
   return (
     <section className="pt-20 pb-6 sm:pt-28">
-      <div className="code-surface relative overflow-hidden rounded-2xl bg-slate-950 px-6 py-12 text-center sm:px-12 sm:py-16">
+      <div className="code-surface relative isolate overflow-hidden rounded-2xl border border-white/10 bg-[#05070b] px-6 pt-14 pb-52 text-center sm:px-12 sm:pt-20 sm:pb-72">
+        {/* eslint-disable-next-line @next/next/no-img-element -- decorative still */}
+        <img
+          src="/images/horizon-night.webp"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[62%] w-full object-cover object-[50%_32%]"
+        />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -bottom-1/2 mx-auto h-full max-w-3xl rounded-full bg-[radial-gradient(closest-side,rgb(255_173_66/0.22),transparent)]"
+          className="pointer-events-none absolute inset-x-0 -bottom-24 -z-10 mx-auto h-64 max-w-4xl rounded-full bg-[radial-gradient(closest-side,rgb(255_173_66/0.18),transparent)]"
         />
-        <ArcArt className="relative mx-auto max-w-56 text-[#ffb547]" />
-        <h2 className="relative mt-6 text-3xl font-medium tracking-[-0.045em] text-white sm:text-4xl">
-          Cleared for takeoff.
-        </h2>
-        <p className="relative mx-auto mt-3 max-w-md text-[15px] leading-7 text-slate-400">
-          Install the registry, pass two airport codes, and your first route is
-          on the map.
+        <p className="font-mono text-[11px] tracking-[0.25em] text-[#ffb547] uppercase">
+          Cleared for takeoff
         </p>
-        <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
+        <h2 className="mt-4 text-4xl font-semibold tracking-[-0.05em] text-white [text-shadow:0_2px_24px_rgb(0_0_0/0.6)] sm:text-6xl">
+          Your first route is
+          <br />
+          one command away.
+        </h2>
+        <div className="mx-auto mt-8 flex max-w-xl items-center gap-3 rounded-xl border border-white/10 bg-[#0b1018]/90 py-2 pr-2 pl-4 text-left font-mono text-[13px] text-slate-200 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)] backdrop-blur sm:text-sm">
+          <span aria-hidden="true" className="text-[#ffb547]">
+            $
+          </span>
+          <code className="min-w-0 flex-1 truncate">{INSTALL_COMMAND}</code>
+          <CopyButton text={INSTALL_COMMAND} label="Copy install command" />
+        </div>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/docs/install/flight"
             className="pressable inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-medium text-slate-950 hover:bg-slate-200"
@@ -199,10 +225,10 @@ export function TakeoffSection() {
             Get started <ArrowRight size={16} aria-hidden="true" />
           </Link>
           <Link
-            href="/docs"
-            className="pressable inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-medium text-white hover:bg-white/10"
+            href="/recipes"
+            className="pressable inline-flex items-center gap-2 rounded-xl border border-white/15 bg-black/30 px-5 py-3 text-sm font-medium text-white backdrop-blur hover:bg-white/10"
           >
-            Read the docs
+            Browse recipes
           </Link>
         </div>
       </div>

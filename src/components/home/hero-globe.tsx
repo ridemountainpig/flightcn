@@ -50,7 +50,7 @@ const TRAFFIC = [
 /** Per theme: the globe's ground, water, atmosphere and route colours. */
 const LOOK = {
   dark: {
-    land: "#141a26",
+    land: "#1a2233",
     water: "#05070b",
     sky: { sky: "#05070b", horizon: "#1b2a44", fog: "#05070b" },
     route: "#ffad42",
