@@ -7,6 +7,7 @@ import { ArrowUpRight, Github } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { SiteNavMenu, defaultSiteNavItems } from "@/components/site-nav-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const appHeaderNavItems = [
   ...defaultSiteNavItems,
@@ -38,20 +39,12 @@ const navLinks = [
   },
 ];
 
-export function AppHeader({
-  tone = "day",
-  className,
-}: {
-  /** "night" for the dark marketing pages. */
-  tone?: "day" | "night";
-  className?: string;
-}) {
+export function AppHeader({ className }: { className?: string }) {
   const pathname = usePathname();
   return (
     <header
       className={cn(
         "relative z-[1200] border-b border-slate-200 bg-transparent py-5 text-slate-950",
-        tone === "night" && "border-white/8",
         className,
       )}
     >
@@ -93,9 +86,10 @@ export function AppHeader({
               {link.label}
             </Link>
           ))}
+          <ThemeToggle className="ml-2" />
           <a
             href="https://github.com/ridemountainpig/flightcn"
-            className="pressable ml-3 inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-white hover:bg-slate-800"
+            className="pressable ml-1 inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-white hover:bg-slate-800"
           >
             <Github size={15} aria-hidden="true" />
             GitHub
@@ -105,11 +99,9 @@ export function AppHeader({
             />
           </a>
         </nav>
-        <div className="md:hidden">
-          <SiteNavMenu
-            items={appHeaderNavItems}
-            panelClassName={tone === "night" ? "theme-night" : undefined}
-          />
+        <div className="flex items-center gap-1 md:hidden">
+          <ThemeToggle />
+          <SiteNavMenu items={appHeaderNavItems} />
         </div>
       </div>
     </header>

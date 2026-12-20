@@ -1,8 +1,7 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
-import { DocumentTheme } from "@/components/document-theme";
 import { HomeExperience } from "@/components/home/home-experience";
 import { JsonLd } from "@/components/seo/json-ld";
 import {
@@ -30,8 +29,6 @@ export const metadata: Metadata = {
   // the brand is spelled out here to keep "flightcn" in the homepage title.
   title: { absolute: "flightcn — Beautiful Flight Visualizations for React" },
 };
-
-export const viewport: Viewport = { themeColor: "#05070b" };
 
 const homeJsonLd = [
   websiteJsonLd,
@@ -67,11 +64,14 @@ const homeJsonLd = [
 
 export default function Home() {
   return (
-    <main id="main-content" tabIndex={-1} className="theme-night min-h-screen">
-      <DocumentTheme theme="dark" />
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="bg-background min-h-screen text-slate-950"
+    >
       <JsonLd id="home-jsonld" data={homeJsonLd} />
       <div className="site-shell">
-        <AppHeader tone="night" />
+        <AppHeader />
         <HomeExperience />
         <AppFooter />
       </div>

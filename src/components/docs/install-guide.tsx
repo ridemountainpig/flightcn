@@ -26,7 +26,7 @@ export function InstallGuide({ product }: { product: ProductKey }) {
     <main
       id="main-content"
       tabIndex={-1}
-      className="min-h-screen bg-[#fafaf8] text-slate-950"
+      className="bg-background min-h-screen text-slate-950"
     >
       <div className="site-shell">
         <AppHeader />
@@ -54,8 +54,8 @@ export function InstallGuide({ product }: { product: ProductKey }) {
           <h2 className="mt-2 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
             Import components
           </h2>
-          <div className="scrollbar-none mt-4 max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-[#fafaf8] px-4 py-3 text-xs leading-6 text-slate-800">
-            <ShikiCodeBlock theme="github-light" code={copy.step2ImportCode} />
+          <div className="scrollbar-none code-surface mt-4 max-w-full overflow-x-auto rounded-lg bg-slate-950 px-4 py-3 text-xs leading-6 text-slate-100">
+            <ShikiCodeBlock code={copy.step2ImportCode} />
           </div>
         </section>
 
@@ -64,8 +64,8 @@ export function InstallGuide({ product }: { product: ProductKey }) {
           <h2 className="mt-2 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
             {copy.step3Title}
           </h2>
-          <div className="scrollbar-none mt-4 max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-[#fafaf8] px-4 py-3 text-xs leading-6 text-slate-800">
-            <ShikiCodeBlock theme="github-light" code={copy.step3RenderCode} />
+          <div className="scrollbar-none code-surface mt-4 max-w-full overflow-x-auto rounded-lg bg-slate-950 px-4 py-3 text-xs leading-6 text-slate-100">
+            <ShikiCodeBlock code={copy.step3RenderCode} />
           </div>
 
           <div className="mt-5 text-sm text-slate-600">

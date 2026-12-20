@@ -16,7 +16,7 @@ import { ShikiCodeBlock } from "@/components/ui/shiki-code-block";
 
 function RecipeCodeBlock({ label, code }: { label: string; code: string }) {
   return (
-    <div className="min-w-0 overflow-hidden rounded-2xl bg-slate-950 text-slate-100">
+    <div className="code-surface min-w-0 overflow-hidden rounded-2xl bg-slate-950 text-slate-100">
       <div className="flex items-center justify-between border-b border-white/10 px-4 font-mono text-[10px] text-slate-300">
         <span>{label}</span>
         <CopyButton
@@ -42,7 +42,7 @@ export function RecipePage({ recipe }: { recipe: RecipeConfig }) {
     <main
       id="main-content"
       tabIndex={-1}
-      className="min-h-screen bg-[#fafaf8] text-slate-950"
+      className="bg-background min-h-screen text-slate-950"
     >
       <div className="site-shell">
         <AppHeader />
@@ -95,7 +95,7 @@ export function RecipePage({ recipe }: { recipe: RecipeConfig }) {
         >
           <p className="section-kicker">Live demo</p>
           <div className="-mx-2 mt-4 sm:mx-0">
-            <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-[#d9d8d6] text-sm text-slate-500 sm:h-96 lg:h-[480px]">
+            <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-slate-200 text-sm text-slate-500 sm:h-96 lg:h-[480px]">
               <Demo />
             </DocsMapMountWhenVisible>
           </div>

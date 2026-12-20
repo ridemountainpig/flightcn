@@ -7,7 +7,7 @@ export default function NotFound() {
     <main
       id="main-content"
       tabIndex={-1}
-      className="min-h-screen bg-[#fafaf8] text-slate-950"
+      className="bg-background min-h-screen text-slate-950"
     >
       <div className="site-shell">
         <AppHeader />

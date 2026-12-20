@@ -165,7 +165,7 @@ export function AirspaceAvoidanceDemo({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "relative h-[440px] min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] lg:h-[480px]",
+        "relative h-[440px] min-w-0 overflow-hidden rounded-xl border border-black/8 bg-slate-100 lg:h-[480px]",
         className,
       )}
     >

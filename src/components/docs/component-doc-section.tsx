@@ -392,7 +392,7 @@ function DocSectionShell({
         {component.description}
       </p>
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-[#ececeb]">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
         <DocsMapMountWhenVisible>
           <Map
             className="h-80 w-full sm:h-96"
@@ -411,7 +411,7 @@ function DocSectionShell({
         </DocsMapMountWhenVisible>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl bg-slate-950 text-slate-100">
+      <div className="code-surface mt-4 overflow-hidden rounded-xl bg-slate-950 text-slate-100">
         <div className="flex items-center justify-between border-b border-white/10 px-4 font-mono text-[10px] text-slate-300">
           <span>USAGE · TSX</span>
           <CopyButton

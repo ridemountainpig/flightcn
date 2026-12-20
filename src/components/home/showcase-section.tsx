@@ -297,8 +297,8 @@ function ExampleDetailsCard({
       <p className="mt-2 text-sm leading-6 text-slate-600">
         {selectedExample.description}
       </p>
-      <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#05070b] text-[#dce0e7]">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 font-mono text-[10px] text-[#8a93a3]">
+      <div className="code-surface mt-4 overflow-hidden rounded-xl bg-slate-950 text-slate-100">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 font-mono text-[10px] text-slate-400">
           <span>EXAMPLE · TSX</span>
           <CopyButton
             key={selectedExample.code}
@@ -336,7 +336,7 @@ function ExamplePreview({
   ].includes(selectedExample.id);
 
   return (
-    <div className="relative order-1 h-72 min-w-0 overflow-hidden rounded-xl border border-white/8 bg-slate-100 sm:h-96 lg:h-120 xl:order-1 xl:h-152">
+    <div className="relative order-1 h-72 min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 sm:h-96 lg:h-120 xl:order-1 xl:h-152">
       <Map
         className="h-full w-full"
         viewport={{
@@ -344,7 +344,6 @@ function ExamplePreview({
           zoom,
         }}
         onViewportChange={() => {}}
-        theme="dark"
         styles={mapStyles}
         projection={selectedExample.projection}
       >

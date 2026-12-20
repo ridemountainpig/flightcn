@@ -3,7 +3,7 @@ export function ProductDiagram({ satellite }: { satellite: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={`mb-6 flex h-36 items-center justify-center overflow-hidden rounded-xl ${satellite ? "bg-slate-950 text-[#9caec4]" : "bg-slate-50 text-orange-700"}`}
+      className={`mb-6 flex h-36 items-center justify-center overflow-hidden rounded-xl ${satellite ? "code-surface bg-slate-950 text-[#9caec4]" : "bg-slate-50 text-orange-700"}`}
     >
       <svg viewBox="0 0 480 144" className="h-full w-full" fill="none">
         {[80, 160, 240, 320, 400].map((x) => (

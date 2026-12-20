@@ -99,12 +99,12 @@ export function BlockCard({ block }: { block: BlockConfig }) {
             map unmounts via DocsMapMountWhenVisible, releasing its WebGL
             context — browsers cap live contexts per page. */}
         <div hidden={tab !== "Preview"}>
-          <DocsMapMountWhenVisible placeholderClassName="flex min-h-[480px] w-full items-center justify-center rounded-2xl bg-[#d9d8d6] text-sm text-slate-500">
+          <DocsMapMountWhenVisible placeholderClassName="flex min-h-[480px] w-full items-center justify-center rounded-2xl bg-slate-200 text-sm text-slate-500">
             <BlockComponent />
           </DocsMapMountWhenVisible>
         </div>
         <div hidden={tab !== "Code"}>
-          <div className="overflow-hidden rounded-2xl bg-slate-950 text-slate-100">
+          <div className="code-surface overflow-hidden rounded-2xl bg-slate-950 text-slate-100">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 font-mono text-[10px] text-slate-300">
               {files && files.length > 1 ? (
                 <div

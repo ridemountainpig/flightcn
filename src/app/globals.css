@@ -170,39 +170,47 @@
   }
 }
 
-/* Flightcn: quiet cartographic surfaces, instrument-like labels, flight orange. */
+/*
+ * Flightcn palette. Day: cool cockpit neutrals with a burnt-amber accent.
+ * Night (html.dark, below): a night-sky ground with sodium-lamp amber, the
+ * colours of the NightLightsLayer itself. Components use these scales, so
+ * both themes come from one set of class names.
+ */
 @theme {
-  --color-slate-50: #f5f6f3;
-  --color-slate-100: #eff1ec;
-  --color-slate-200: #dfe3db;
-  --color-slate-300: #c6cdc2;
-  --color-slate-400: #8b9588;
-  --color-slate-500: #667160;
-  --color-slate-600: #515c4e;
-  --color-slate-700: #3f493c;
-  --color-slate-800: #30392e;
-  --color-slate-900: #242c23;
-  --color-slate-950: #1d241c;
-  /* Burnt flight orange, anchored at 600 = --ring (#c65d24) and 700 = #a84918. */
-  --color-orange-50: #fcf4eb;
-  --color-orange-100: #f7e2cb;
-  --color-orange-200: #f0cda6;
-  --color-orange-300: #e5ab74;
-  --color-orange-400: #d78440;
-  --color-orange-500: #cc6c2b;
-  --color-orange-600: #c65d24;
-  --color-orange-700: #a84918;
-  --color-orange-800: #8b3d16;
-  --color-orange-900: #723418;
-  --color-orange-950: #3e1b0c;
+  --color-slate-50: #f6f7f9;
+  --color-slate-100: #eef0f3;
+  --color-slate-200: #e1e5ea;
+  --color-slate-300: #c9d0d9;
+  --color-slate-400: #8d96a3;
+  --color-slate-500: #636d7b;
+  --color-slate-600: #4b5462;
+  --color-slate-700: #39414d;
+  --color-slate-800: #2a313b;
+  --color-slate-900: #1b212a;
+  --color-slate-950: #0e1420;
+  /* Burnt amber, anchored at 600 = --ring and 700 for text on white. */
+  --color-orange-50: #fff7ed;
+  --color-orange-100: #ffedd5;
+  --color-orange-200: #fed7aa;
+  --color-orange-300: #fdba74;
+  --color-orange-400: #fb923c;
+  --color-orange-500: #f08a24;
+  --color-orange-600: #d9730d;
+  --color-orange-700: #b45309;
+  --color-orange-800: #92400e;
+  --color-orange-900: #78350f;
+  --color-orange-950: #431407;
+  /* Navigation lights: port red, starboard green. Status only. */
+  --color-nav-red: #ff4d4f;
+  --color-nav-green: #2fd67b;
 }
 
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --background: #fafaf8;
-  --foreground: #1d241c;
-  --ring: #c65d24;
+  --background: #f6f7f9;
+  --foreground: var(--color-slate-950);
+  --ring: var(--color-orange-600);
   scroll-behavior: auto;
 }
 
@@ -226,12 +234,12 @@
     opacity: 0.45;
   }
   :is(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #c65d24;
+    outline: 2px solid var(--color-orange-600);
     outline-offset: 4px;
   }
   ::selection {
-    background: #f6d8bc;
-    color: #1d241c;
+    background: var(--color-orange-200);
+    color: var(--color-slate-950);
   }
   h1,
   h2 {
@@ -258,13 +266,13 @@
   font-weight: 500;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-  color: #667160;
+  color: var(--color-slate-500);
 }
 .section-kicker::before {
   content: "";
   width: 18px;
   height: 1px;
-  background: #c65d24;
+  background: var(--color-orange-600);
 }
 .section-title {
   font-size: clamp(28px, 3vw, 42px);
@@ -276,10 +284,10 @@
 .footer-ruler {
   position: relative;
   height: 9px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--color-slate-200);
   background-image: repeating-linear-gradient(
     to right,
-    #d9ddd3 0 1px,
+    var(--color-slate-300) 0 1px,
     transparent 1px 10px
   );
   background-size: 100% 4px;
@@ -292,7 +300,7 @@
   left: 0;
   width: 18px;
   height: 1px;
-  background: #c65d24;
+  background: var(--color-orange-600);
 }
 .footer-ruler::after {
   content: "";
@@ -300,7 +308,7 @@
   inset: 0;
   background-image: repeating-linear-gradient(
     to right,
-    #b7bfb1 0 1px,
+    var(--color-slate-400) 0 1px,
     transparent 1px 60px
   );
   background-size: 100% 9px;
@@ -312,13 +320,13 @@
   font-weight: 500;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-  color: #667160;
+  color: var(--color-slate-500);
 }
 .footer-coords {
   font-family: var(--font-geist-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.08em;
-  color: #8b948a;
+  color: var(--color-slate-400);
 }
 .pressable {
   transition:
@@ -370,7 +378,7 @@
 }
 /* Current page quotes the section-kicker line. */
 .app-nav-link[aria-current="page"] {
-  color: #a84918;
+  color: var(--color-orange-700);
   font-weight: 500;
 }
 .app-nav-link[aria-current="page"]::after {
@@ -381,17 +389,17 @@
   width: 18px;
   height: 2px;
   border-radius: 1px;
-  background: #c65d24;
+  background: var(--color-orange-600);
   transform: translateX(-50%);
 }
 @media (hover: hover) and (pointer: fine) {
   .app-nav-link:hover {
-    background: #e6e9e1;
-    color: #1d241c;
+    background: var(--color-slate-200);
+    color: var(--color-slate-950);
   }
   .app-nav-link[aria-current="page"]:hover {
-    background: #f7e2cb;
-    color: #a84918;
+    background: var(--color-orange-100);
+    color: var(--color-orange-700);
   }
   .app-logo-plane {
     transition: transform 200ms var(--ease-out);
@@ -408,11 +416,11 @@
   outline: none;
 }
 .nav-menu-item[data-highlighted] {
-  background: #eff1ec;
+  background: var(--color-slate-100);
 }
 .nav-menu-item[aria-current="page"] {
-  background: #fff2e7;
-  color: #a84918;
+  background: var(--color-orange-50);
+  color: var(--color-orange-700);
 }
 .nav-popover {
   transform-origin: var(--radix-dropdown-menu-content-transform-origin);
@@ -495,7 +503,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px #c65d24;
+  box-shadow: inset 0 0 0 1px var(--color-orange-600);
   pointer-events: none;
   opacity: 0;
   transition: opacity 180ms ease;
@@ -605,7 +613,7 @@ html[data-input="keyboard"] .nav-popover {
   }
   .props-table tr {
     padding: 12px 0;
-    border-bottom: 1px solid #dfe3db;
+    border-bottom: 1px solid var(--color-slate-200);
   }
   .props-table tr:last-child {
     border-bottom: 0;
@@ -619,7 +627,7 @@ html[data-input="keyboard"] .nav-popover {
     content: attr(data-label);
     display: block;
     margin-bottom: 4px;
-    color: #667160;
+    color: var(--color-slate-500);
     font-family: var(--font-geist-mono), monospace;
     font-size: 10px;
     font-weight: 500;
@@ -647,6 +655,35 @@ html[data-input="keyboard"] .nav-popover {
   transition-duration: 100ms;
 }
 
+/* Code panels and diagrams are drawn dark in both themes: inside them the
+   day palette applies, so bg-slate-950 stays the dark panel at night too. */
+.code-surface {
+  --color-white: #fff;
+  --color-slate-50: #f6f7f9;
+  --color-slate-100: #eef0f3;
+  --color-slate-200: #e1e5ea;
+  --color-slate-300: #c9d0d9;
+  --color-slate-400: #8d96a3;
+  --color-slate-500: #636d7b;
+  --color-slate-600: #4b5462;
+  --color-slate-700: #39414d;
+  --color-slate-800: #2a313b;
+  --color-slate-900: #1b212a;
+  --color-slate-950: #0e1420;
+  /* Burnt amber, anchored at 600 = --ring and 700 for text on white. */
+  --color-orange-50: #fff7ed;
+  --color-orange-100: #ffedd5;
+  --color-orange-200: #fed7aa;
+  --color-orange-300: #fdba74;
+  --color-orange-400: #fb923c;
+  --color-orange-500: #f08a24;
+  --color-orange-600: #d9730d;
+  --color-orange-700: #b45309;
+  --color-orange-800: #92400e;
+  --color-orange-900: #78350f;
+  --color-orange-950: #431407;
+}
+
 /*
  * Night: the marketing surfaces (home, and any page that opts in with
  * `theme-night`) run on a deep night-sky ground with sodium-lamp amber,
@@ -654,7 +691,7 @@ html[data-input="keyboard"] .nav-popover {
  * palette the components already use, so `bg-white`, `text-slate-950` and
  * `bg-orange-50` read correctly without a second set of classes.
  */
-.theme-night {
+.dark {
   color-scheme: dark;
   --color-white: #0d1119;
   --color-slate-50: #0b0e15;
@@ -686,22 +723,22 @@ html[data-input="keyboard"] .nav-popover {
   background: #05070b;
   color: #e8ecf3;
 }
-.theme-night ::selection {
+.dark ::selection {
   background: #4a3411;
   color: #fff4e2;
 }
-.theme-night :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+.dark :is(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline-color: #ffb547;
 }
-.theme-night .section-kicker,
-.theme-night .footer-heading {
+.dark .section-kicker,
+.dark .footer-heading {
   color: #8a93a3;
 }
-.theme-night .section-kicker::before,
-.theme-night .footer-ruler::before {
+.dark .section-kicker::before,
+.dark .footer-ruler::before {
   background: #ffb547;
 }
-.theme-night .footer-ruler {
+.dark .footer-ruler {
   border-top-color: rgb(255 255 255 / 0.09);
   background-image: repeating-linear-gradient(
     to right,
@@ -709,41 +746,41 @@ html[data-input="keyboard"] .nav-popover {
     transparent 1px 10px
   );
 }
-.theme-night .footer-ruler::after {
+.dark .footer-ruler::after {
   background-image: repeating-linear-gradient(
     to right,
     rgb(255 255 255 / 0.22) 0 1px,
     transparent 1px 60px
   );
 }
-.theme-night .footer-coords {
+.dark .footer-coords {
   color: #5f6878;
 }
-.theme-night .app-nav-link[aria-current="page"] {
+.dark .app-nav-link[aria-current="page"] {
   color: #ffc46b;
 }
-.theme-night .app-nav-link[aria-current="page"]::after {
+.dark .app-nav-link[aria-current="page"]::after {
   background: #ffb547;
 }
-.theme-night .nav-menu-item[data-highlighted] {
+.dark .nav-menu-item[data-highlighted] {
   background: #1d232e;
 }
-.theme-night .nav-menu-item[aria-current="page"] {
+.dark .nav-menu-item[aria-current="page"] {
   background: #2a1e0b;
   color: #ffc46b;
 }
-.theme-night .copy-button[data-copied="true"] {
+.dark .copy-button[data-copied="true"] {
   color: #7fd49a;
 }
-.theme-night .hub-card::after {
+.dark .hub-card::after {
   box-shadow: inset 0 0 0 1px #ffb547;
 }
 @media (hover: hover) and (pointer: fine) {
-  .theme-night .app-nav-link:hover {
+  .dark .app-nav-link:hover {
     background: #1d232e;
     color: #f4f6fa;
   }
-  .theme-night .app-nav-link[aria-current="page"]:hover {
+  .dark .app-nav-link[aria-current="page"]:hover {
     background: #2a1e0b;
     color: #ffc46b;
   }
@@ -751,48 +788,90 @@ html[data-input="keyboard"] .nav-popover {
 
 /* Aircraft markers stay white on the dark maps; the scope above turns
    --color-white into the card colour. */
-.theme-night .maplibregl-marker .text-white {
+.dark .maplibregl-marker .text-white {
   color: #fff;
 }
 
 /* The amber headline: one warm gradient, like lit cities at dusk. */
-.night-headline-accent {
-  background: linear-gradient(90deg, #ffd89a, #ff9f3a);
+.hero-headline-accent {
+  background: linear-gradient(90deg, #f08a24, #b45309);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-/* Fades the globe into the ground under the copy and the page below. */
-.night-hero-shade {
+.dark .hero-headline-accent {
+  background-image: linear-gradient(90deg, #ffd89a, #ff9f3a);
+}
+/* Fades the globe into the page ground under the copy and below. */
+.hero-shade {
+  --ground: var(--background);
   background:
     linear-gradient(
       90deg,
-      #05070b 0%,
-      rgb(5 7 11 / 0.9) 32%,
-      rgb(5 7 11 / 0.2) 62%,
-      rgb(5 7 11 / 0) 80%
+      var(--ground) 0%,
+      color-mix(in srgb, var(--ground) 90%, transparent) 32%,
+      color-mix(in srgb, var(--ground) 20%, transparent) 62%,
+      transparent 80%
     ),
-    linear-gradient(0deg, #05070b 0%, rgb(5 7 11 / 0) 24%);
+    linear-gradient(0deg, var(--ground) 0%, transparent 24%);
 }
 @media (max-width: 1023px) {
-  .night-hero-shade {
+  .hero-shade {
     background: linear-gradient(
       0deg,
-      #05070b 8%,
-      rgb(5 7 11 / 0.55) 46%,
-      rgb(5 7 11 / 0.1) 100%
+      var(--ground) 8%,
+      color-mix(in srgb, var(--ground) 55%, transparent) 46%,
+      color-mix(in srgb, var(--ground) 10%, transparent) 100%
     );
   }
 }
 
+/* Aircraft lights: the strobes double-flash, the beacon pulses. */
+.nav-strobe,
+.nav-beacon {
+  opacity: 0;
+}
+[data-blinking] .nav-strobe {
+  animation: nav-strobe 1.6s steps(1, end) infinite;
+}
+[data-blinking] .nav-beacon {
+  animation: nav-beacon 1.2s ease-in-out infinite;
+}
+@keyframes nav-strobe {
+  0%,
+  6%,
+  12% {
+    opacity: 0;
+  }
+  3%,
+  9% {
+    opacity: 0.95;
+  }
+}
+@keyframes nav-beacon {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-blinking] .nav-strobe,
+  [data-blinking] .nav-beacon {
+    animation: none;
+  }
+}
+
 /* Map credits on the night pages: a dark pill instead of MapLibre's white one. */
-.theme-night .maplibregl-ctrl.maplibregl-ctrl-attrib {
+.dark .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: rgb(13 17 25 / 0.82);
   color: #8a93a3;
 }
-.theme-night .maplibregl-ctrl-attrib a {
+.dark .maplibregl-ctrl-attrib a {
   color: #c4cad5;
 }
-.theme-night .maplibregl-ctrl-attrib-button {
+.dark .maplibregl-ctrl-attrib-button {
   filter: invert(1);
 }

@@ -47,7 +47,7 @@ export function AirportSearchPanel({
             />
           </button>
         </div>
-        <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-[#fafaf8] px-3 py-3 focus-within:ring-2 focus-within:ring-orange-600">
+        <label className="bg-background flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-3 focus-within:ring-2 focus-within:ring-orange-600">
           <Search size={16} className="shrink-0 text-slate-500" />
           <input
             aria-label="Search airports"

@@ -509,7 +509,7 @@ export function FlightPlaygroundPage() {
       ...new Set(visibleLayers.map((layer) => layerName(layer.type))),
     ];
     return (
-      <main id="main-content" tabIndex={-1} className="min-h-dvh bg-[#fafaf8]">
+      <main id="main-content" tabIndex={-1} className="bg-background min-h-dvh">
         <div className="site-shell flex flex-col gap-4">
           <AppHeader />
           <div
@@ -563,7 +563,7 @@ export function FlightPlaygroundPage() {
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="min-h-dvh bg-[#fafaf8]">
+    <main id="main-content" tabIndex={-1} className="bg-background min-h-dvh">
       <div className="site-shell flex flex-col gap-4">
         <AppHeader />
         <div
@@ -609,7 +609,7 @@ export function FlightPlaygroundPage() {
           <div className="flex w-full min-w-0 flex-col gap-4 lg:flex-1">
             {mapPreview}
 
-            <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+            <div className="code-surface overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
               <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-2.5">
                 <span className="font-mono text-[10px] tracking-widest text-slate-400">
                   GENERATED CODE

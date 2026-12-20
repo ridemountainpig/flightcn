@@ -35,7 +35,7 @@ export function AirportsMapView() {
     <main
       id="main-content"
       tabIndex={-1}
-      className="min-h-dvh bg-[#fafaf8] text-slate-950"
+      className="bg-background min-h-dvh text-slate-950"
     >
       <div className="site-shell">
         <AppHeader />
@@ -70,7 +70,6 @@ export function AirportsMapView() {
               center={[0, 20]}
               zoom={2}
               styles={mapStyles}
-              theme="light"
               onViewportChange={handleViewportChange}
             >
               <MapControls />

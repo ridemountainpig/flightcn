@@ -253,7 +253,7 @@ async function main() {
       res.writeHead(404).end();
     }
   });
-  await new Promise((resolve) => server.listen(0, resolve));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
 
   const browser = await chromium.launch({
@@ -272,7 +272,7 @@ async function main() {
         viewport: { width: 1200, height: 630 },
         deviceScaleFactor: 1,
       });
-      await tab.goto(`http://localhost:${port}/card/${name}`);
+      await tab.goto(`http://127.0.0.1:${port}/card/${name}`);
       await tab.waitForFunction(
         () => window.ogReady === true || window.ogError,
         null,
