@@ -97,8 +97,11 @@ function SidebarLinks({
 /** Docs navigation: a sticky column on large screens, a menu on small ones. */
 export function DocsSidebar({
   groups,
+  label = "Browse the docs",
 }: {
   groups: readonly DocsSidebarGroup[];
+  /** The small-screen menu button's text. */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -110,7 +113,7 @@ export function DocsSidebar({
           onClick={() => setOpen((value) => !value)}
           className="pressable flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-950"
         >
-          Browse the docs
+          {label}
           <ChevronDown
             className={`size-4 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
             aria-hidden="true"
