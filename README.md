@@ -4,9 +4,9 @@
 
 # flightcn
 
-Beautiful flight visualizations for React. Routes, live tracking, networks, trails and satellite orbits, built on MapLibre and [mapcn](https://mapcn.dev), installed with the shadcn CLI as components you own.
+**Every flight, beautifully mapped.** Routes, live tracking, jet streams and 3D chase cameras: copy-paste React components for MapLibre and [mapcn](https://mapcn.dev), starting from two airport codes.
 
-Start with two IATA codes, add airport labels, animate an aircraft, or build a complete route network.
+Install them with the shadcn CLI and own the code, from a single route to a complete airline network.
 
 ```bash
 npx shadcn@latest add @flightcn/flight
@@ -38,7 +38,7 @@ Airports resolve from a built-in [OurAirports](https://ourairports.com/data/) re
 
 ## Routes and live tracking
 
-![A flight tracked along its great-circle route, with completed and remaining segments](public/demos/flight-tracking.gif)
+![A flight from Taipei to Los Angeles tracked on a night globe, with completed and remaining segments](public/demos/flight-tracking.gif)
 
 - **Routes from IATA codes.** [`FlightRoute`](https://flightcn.yencheng.dev/docs/flight#flight-route), [`FlightRoutes`](https://flightcn.yencheng.dev/docs/flight#flight-routes) and [`FlightMultiRoute`](https://flightcn.yencheng.dev/docs/flight#flight-multi-route) cover one route, many routes and multi-leg journeys.
 - **Controlled tracking.** [`FlightTracker`](https://flightcn.yencheng.dev/docs/flight#flight-tracker) splits the route into completed and remaining segments and turns the aircraft to its heading. Feed it from any flight data API.
@@ -47,7 +47,7 @@ Airports resolve from a built-in [OurAirports](https://ourairports.com/data/) re
 
 ## Networks and traffic
 
-![Weighted global flight network with connected-route focus rendered with flightcn](public/demos/flight-network.gif)
+![A weighted global flight network on a night globe, focusing one hub at a time](public/demos/flight-network.gif)
 
 - **Weighted networks.** [`FlightNetwork`](https://flightcn.yencheng.dev/docs/flight#flight-network) scales routes and airports by traffic and focuses the routes of the airport you select.
 - **Traffic flow.** [`FlightFlow`](https://flightcn.yencheng.dev/docs/flight#flight-flow) animates aircraft along shared routes, or shows a static snapshot.
