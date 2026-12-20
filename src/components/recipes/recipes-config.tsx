@@ -9,6 +9,8 @@ import { WindowViewGuideDemo } from "@/components/recipes/demos/window-view-guid
 import { EtopsDiversionDemo } from "@/components/recipes/demos/etops-diversion-demo";
 import { TimeZoneFlightDemo } from "@/components/recipes/demos/time-zone-flight-demo";
 import { ChaseCameraDemo } from "@/components/recipes/demos/chase-camera-demo";
+import { AirspaceAvoidanceDemo } from "@/components/recipes/demos/airspace-avoidance-demo";
+import { AltitudeProfileDemo } from "@/components/recipes/demos/altitude-profile-demo";
 
 export type RecipeStep = {
   title: string;
@@ -1272,6 +1274,180 @@ export function EtopsDiversionMap() {
 }`,
   },
   {
+    slug: "airspace-avoidance-map",
+    title:
+      "Compare the Great Circle with the Detour Around Closed Airspace in React",
+    navTitle: "Airspace Detours",
+    description:
+      "Show why a flight can't fly the shortest route. AirspaceAvoidanceLayer draws the ideal great circle, the detour around closed airspace such as Russia and Ukraine, and the extra distance, flying time and fuel.",
+    intro:
+      "Since 2022 most flights between Europe and East Asia can't fly the great circle: Russian, Ukrainian and Belarusian airspace is closed to them, so TPE → LHR swings south over Central Asia and the Caucasus, and HEL → NRT crosses the Arctic to the Bering Strait. AirspaceAvoidanceLayer draws both lines over the closed zones and works out what the detour costs. It finds the shortest way around the polygons on the sphere, in the browser, with no API.",
+    keywords: [
+      "russian airspace closure map",
+      "flight detour map react",
+      "great circle vs actual route",
+      "airspace avoidance route",
+      "closed airspace polygon maplibre",
+      "europe asia flight route detour",
+    ],
+    components: [
+      {
+        name: "AirspaceAvoidanceLayer",
+        href: "/docs/flight#airspace-avoidance-layer",
+      },
+      { name: "FlightAirport", href: "/docs/flight#flight-airport" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: AirspaceAvoidanceDemo,
+    demoNote:
+      "Pick a route and open or close airspace to watch the detour move. Zones are simplified country borders, and time and fuel assume 480 knots and 6 t/h in still air, so this is a visual approximation, not flight planning.",
+    steps: [
+      {
+        title: "Draw the great circle and the detour",
+        body: 'Give the layer an origin and a destination. It draws the closed zones as translucent polygons, the great circle as a dashed line and the shortest route that stays out of every zone as a solid one, with the extra distance, time and fuel on the detour.\n\nWithout zones it closes Russia, Ukraine and Belarus. The built-in zones are "russia", "ukraine", "belarus", "north-korea" and "iran", simplified from Natural Earth borders; AIRSPACE_ZONES has their polygons.',
+        code: `import { Map } from "@/components/ui/map";
+import { AirspaceAvoidanceLayer, FlightAirport } from "@/components/ui/flight";
+
+export function TaipeiLondonDetour() {
+  return (
+    <Map projection={{ type: "globe" }} center={[62, 44]} zoom={1.55}>
+      <AirspaceAvoidanceLayer
+        from="TPE"
+        to="LHR"
+        zones={["russia", "ukraine", "belarus"]}
+      />
+      <FlightAirport code="TPE" />
+      <FlightAirport code="LHR" />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Bring your own airspace",
+        body: "zones also takes GeoJSON: a Polygon or MultiPolygon, a Feature, or a whole FeatureCollection, with the name read from properties.name. Mix them with the built-in ids. Only outer rings count; holes are ignored.\n\nmarginKm moves each corner of the detour that far outward from its border vertex, 25 km by default, a little more than the 12-nautical-mile territorial limit. The legs between corners only avoid crossing the border, so they can pass closer.",
+        code: `import {
+  AirspaceAvoidanceLayer,
+  type AirspaceZoneInput,
+} from "@/components/ui/flight";
+
+const conflictZone: AirspaceZoneInput = {
+  type: "Feature",
+  properties: { name: "Conflict zone" },
+  geometry: {
+    type: "Polygon",
+    coordinates: [[[34, 29], [48, 29], [48, 38], [34, 38], [34, 29]]],
+  },
+};
+
+<AirspaceAvoidanceLayer
+  from="DXB"
+  to="LHR"
+  zones={["russia", "ukraine", conflictZone]}
+  marginKm={40}
+/>`,
+      },
+      {
+        title: "Estimate time and fuel",
+        body: "The extra minutes come from the extra distance at cruiseSpeedKnots, 480 by default, and the fuel from those minutes at fuelBurnKgPerHour, 6,000 kg/h by default, about a 787-9 or A350-900. Set them for your aircraft. CO₂ is 3.16 kg per kg of fuel.",
+        code: `<AirspaceAvoidanceLayer
+  from="HEL"
+  to="NRT"
+  cruiseSpeedKnots={488}
+  fuelBurnKgPerHour={7500} // 777-300ER
+/>`,
+      },
+      {
+        title: "Use the analysis in your own UI",
+        body: "onAnalysisChange hands you the numbers: both distances and flying times, the extra distance, time, fuel and CO₂, the zones the great circle crosses, and the detour's turn points. analyzeAirspaceAvoidance returns the same data outside a map, for a table or a test. Zones that contain the origin or destination are left out, since the flight can't avoid them, and listed in ignoredZones.",
+        code: `import { analyzeAirspaceAvoidance } from "@/components/ui/flight";
+
+const detour = analyzeAirspaceAvoidance("TPE", "LHR");
+detour.greatCircleKm; // 9783
+detour.routeKm; // 10737
+detour.extraMinutes; // 64
+detour.blockedBy.map((zone) => zone.name); // ["Russia"]`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  AIRSPACE_ZONES,
+  AirspaceAvoidanceLayer,
+  FlightAirport,
+  formatAirspaceMinutes,
+  type AirspaceAvoidanceAnalysis,
+  type AirspaceZoneId,
+} from "@/components/ui/flight";
+
+const ROUTE = { from: "TPE", to: "LHR" };
+const ZONE_IDS: AirspaceZoneId[] = ["russia", "ukraine", "belarus", "iran"];
+
+export function AirspaceDetourMap() {
+  const [closed, setClosed] = useState<AirspaceZoneId[]>([
+    "russia",
+    "ukraine",
+    "belarus",
+  ]);
+  const [analysis, setAnalysis] = useState<AirspaceAvoidanceAnalysis | null>(
+    null,
+  );
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map projection={{ type: "globe" }} center={[62, 44]} zoom={1.55}>
+        <AirspaceAvoidanceLayer
+          from={ROUTE.from}
+          to={ROUTE.to}
+          zones={closed}
+          onAnalysisChange={setAnalysis}
+        />
+        <FlightAirport code={ROUTE.from} />
+        <FlightAirport code={ROUTE.to} />
+      </Map>
+      <div className="absolute top-3 left-3 flex gap-1.5">
+        {ZONE_IDS.map((zoneId) => (
+          <button
+            key={zoneId}
+            type="button"
+            aria-pressed={closed.includes(zoneId)}
+            onClick={() =>
+              setClosed((current) =>
+                current.includes(zoneId)
+                  ? current.filter((item) => item !== zoneId)
+                  : [...current, zoneId],
+              )
+            }
+            className={
+              closed.includes(zoneId)
+                ? "rounded-full bg-red-600 px-2.5 py-1 text-xs text-white"
+                : "rounded-full border bg-white px-2.5 py-1 text-xs"
+            }
+          >
+            {AIRSPACE_ZONES[zoneId].name}
+          </button>
+        ))}
+      </div>
+      {analysis && (
+        <div className="absolute bottom-4 left-4 rounded-lg border bg-white/95 px-3 py-2 font-mono text-xs shadow-sm">
+          <p>
+            Great circle {Math.round(analysis.greatCircleKm).toLocaleString()}{" "}
+            km · flown {Math.round(analysis.routeKm).toLocaleString()} km
+          </p>
+          <p className="font-semibold">
+            +{Math.round(analysis.extraKm).toLocaleString()} km · +
+            {formatAirspaceMinutes(analysis.extraMinutes)} · +
+            {(analysis.extraFuelKg / 1000).toFixed(1)} t fuel
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}`,
+  },
+  {
     slug: "flight-time-zones",
     title:
       "Show Local Arrival Time, Time Difference and Jet Lag Tips for a Flight in React",
@@ -1420,6 +1596,150 @@ export function FlightTimeZoneMap() {
           setPlaying(false);
           setProgress(Number(event.target.value) / 1000);
         }}
+      />
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "flight-altitude-profile",
+    title:
+      "Show a Flight's Altitude Profile and the Terrain Below, Linked to the Map, in React",
+    navTitle: "Altitude & Terrain Profile",
+    description:
+      "Add the vertical view a map can't show: FlightAltitudeProfile draws climb, cruise and descent over the ground below, and hovering it moves the aircraft on the map with its altitude, height above the ground and distance to the top of descent.",
+    intro:
+      "A route on a map shows where a flight goes, not how high. FlightAltitudeProfile adds the side view under the map: the aircraft's altitude from takeoff to landing, the terrain along the great circle from Open-Meteo's free elevation API, and the top of climb (TOC) and top of descent (TOD). Move the pointer along it and the aircraft on the map follows, with its altitude above sea level, its height above the ground and how far it is to the top of descent.",
+    keywords: [
+      "flight altitude profile react",
+      "vertical flight profile chart",
+      "terrain elevation along route",
+      "top of descent calculator",
+      "open-meteo elevation api",
+    ],
+    components: [
+      {
+        name: "FlightAltitudeProfile",
+        href: "/docs/flight#flight-altitude-profile",
+      },
+      {
+        name: "FlightAltitudeProfileMarkers",
+        href: "/docs/flight#flight-altitude-profile",
+      },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: AltitudeProfileDemo,
+    demoNote:
+      "Hover or drag the profile, or focus it and use the arrow keys: the aircraft on the map follows. Ground elevation comes live from Open-Meteo; the climb and descent are modelled from typical gradients, not a real flight plan.",
+    steps: [
+      {
+        title: "Draw the profile under the map",
+        body: "Give FlightAltitudeProfile the two airports. Without your own altitudes it models a typical flight: a climb of about 3.5 nautical miles per 1,000 ft that is steep at first and levels off at cruise, a level cruise at cruiseAltitudeFt (37,000 ft by default), and a 3° descent, the pilots' 3:1 rule. A short hop that has no room to reach cruise tops out where the climb meets the descent.\n\nThe ground comes from Open-Meteo's elevation API, free and without an API key, at 160 points along the great circle. The runway ends of the profile start from that ground, so a flight into La Paz lands at 13,000 ft.",
+        code: `import { FlightAltitudeProfile } from "@/components/ui/flight";
+
+<FlightAltitudeProfile from="KTM" to="PEK" durationMinutes={330} />`,
+      },
+      {
+        title: "Link it to the map",
+        body: "Keep progress in state. The profile calls onProgressChange as the pointer moves over it, on drag and touch, and on the arrow keys; FlightRoute's animate={{ progress }} puts the aircraft at the same point on the map. Both measure progress by distance along the great circle, so they line up.\n\nFlightAltitudeProfileMarkers marks TOC and TOD on the map and tags the aircraft with its altitude. Pass it the profile from onProfileChange and the tag also shows the height above the ground.",
+        code: `const [progress, setProgress] = useState(0.4);
+const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(null);
+
+<Map center={[101, 29]} zoom={3}>
+  <FlightRoute from="KTM" to="PEK" showAirports animate={{ progress }} />
+  <FlightAltitudeProfileMarkers
+    from="KTM"
+    to="PEK"
+    profile={profile}
+    progress={progress}
+  />
+</Map>
+
+<FlightAltitudeProfile
+  from="KTM"
+  to="PEK"
+  progress={progress}
+  onProgressChange={setProgress}
+  onProfileChange={setProfile}
+/>`,
+      },
+      {
+        title: "Bring your own altitudes and terrain",
+        body: "Pass altitudes, in feet and evenly spaced from takeoff to landing, to draw a recorded track or a flight plan instead of the model; TOC and TOD are found where it levels off. Pass terrain as an array of meters to use your own elevation data, or terrain={false} to leave the ground out and skip the request.",
+        code: `<FlightAltitudeProfile
+  from="SFO"
+  to="DEN"
+  altitudes={recordedTrack.map((point) => point.altitudeFt)}
+  terrain={elevationsInMeters} // or "open-meteo" (default), or false
+  units="m"
+/>`,
+      },
+      {
+        title: "Use the numbers outside React",
+        body: 'getFlightAltitudeProfile returns the samples, TOC, TOD, the highest ground under the route and the lowest clearance in cruise. getAltitudeProfileAt reads any point, and fetchRouteTerrain loads the ground for a route. The helpers module has no "use client", so it also runs on the server.',
+        code: `import {
+  fetchRouteTerrain,
+  getAltitudeProfileAt,
+  getFlightAltitudeProfile,
+} from "@/components/ui/flight-altitude-profile";
+
+const terrain = await fetchRouteTerrain("KTM", "PEK");
+const profile = getFlightAltitudeProfile("KTM", "PEK", { terrain });
+
+profile.topOfDescent.distanceKm;     // where the descent starts
+profile.highestTerrain?.terrainFt;   // the highest ground under the route
+const reading = getAltitudeProfileAt(profile, 0.25);
+reading.clearanceFt;                 // height above the ground
+reading.distanceToDescentKm;         // km left to the top of descent`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  FlightAltitudeProfile,
+  FlightAltitudeProfileMarkers,
+  FlightRoute,
+  type FlightAltitudeProfileResult,
+} from "@/components/ui/flight";
+
+const FLIGHT = { from: "KTM", to: "PEK", durationMinutes: 330 };
+
+export function FlightAltitudeProfileMap() {
+  const [progress, setProgress] = useState(0.3);
+  const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(
+    null,
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="h-[380px] overflow-hidden rounded-xl">
+        <Map center={[101, 29]} zoom={3}>
+          <FlightRoute
+            from={FLIGHT.from}
+            to={FLIGHT.to}
+            showAirports
+            showLabel
+            animate={{ progress }}
+          />
+          <FlightAltitudeProfileMarkers
+            from={FLIGHT.from}
+            to={FLIGHT.to}
+            profile={profile}
+            progress={progress}
+          />
+        </Map>
+      </div>
+      <FlightAltitudeProfile
+        from={FLIGHT.from}
+        to={FLIGHT.to}
+        durationMinutes={FLIGHT.durationMinutes}
+        progress={progress}
+        onProgressChange={setProgress}
+        onProfileChange={setProfile}
       />
     </div>
   );

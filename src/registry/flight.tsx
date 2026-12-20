@@ -2470,6 +2470,8 @@ export {
   FlightRange,
   EtopsLayer,
   analyzeEtopsRoute,
+  AirspaceAvoidanceLayer,
+  analyzeAirspaceAvoidance,
   AircraftTrail,
   FlightFlow,
   DayNightTerminator,
@@ -2488,6 +2490,8 @@ export type {
   FlightRangeProps,
   EtopsLayerProps,
   EtopsRouteAnalysisOptions,
+  AirspaceAvoidanceLayerProps,
+  AirspaceAvoidanceAnalysisOptions,
   AircraftTrailAltitudeColorStop,
   AircraftTrailPosition,
   AircraftTrailProps,
@@ -2589,6 +2593,39 @@ export type {
   EtopsRouteAnalysis,
   EtopsRouteOptions,
 } from "./flight-etops";
+export {
+  AIRSPACE_ZONES,
+  AIRSPACE_DEFAULT_CRUISE_KNOTS,
+  AIRSPACE_DEFAULT_FUEL_BURN_KG_PER_HOUR,
+  AIRSPACE_DEFAULT_MARGIN_KM,
+  findAirspaceAvoidanceRoute,
+  resolveAirspaceZones,
+  getAirspaceZoneRings,
+  getAirspaceZoneLabelPoint,
+  isInsideAirspaceZone,
+  formatAirspaceMinutes,
+} from "./flight-airspace";
+export type {
+  AirspaceGeometry,
+  AirspaceZone,
+  AirspaceZoneId,
+  AirspaceZoneInput,
+  AirspaceAvoidanceOptions,
+  AirspaceAvoidanceAnalysis,
+} from "./flight-airspace";
+
+export {
+  FlightChaseCamera,
+  getGreatCircleChaseTarget,
+  FLIGHT_CHASE_CAMERA_MODES,
+  FLIGHT_CHASE_CAMERA_SHOTS,
+} from "./flight-chase-camera";
+export type {
+  FlightChaseCameraProps,
+  FlightChaseCameraMode,
+  FlightChaseCameraShot,
+  FlightChaseCameraTarget,
+} from "./flight-chase-camera";
 
 export {
   FlightTimeZoneStrip,
@@ -2613,16 +2650,30 @@ export type {
   TimeZoneCrossing,
   JetLagTip,
 } from "./flight-time-zones";
-
 export {
-  FlightChaseCamera,
-  getGreatCircleChaseTarget,
-  FLIGHT_CHASE_CAMERA_MODES,
-  FLIGHT_CHASE_CAMERA_SHOTS,
-} from "./flight-chase-camera";
+  FlightAltitudeProfile,
+  FlightAltitudeProfileMarkers,
+} from "./flight-altitude-profile-strip";
 export type {
-  FlightChaseCameraProps,
-  FlightChaseCameraMode,
-  FlightChaseCameraShot,
-  FlightChaseCameraTarget,
-} from "./flight-chase-camera";
+  FlightAltitudeProfileProps,
+  FlightAltitudeProfileMarkersProps,
+  AltitudeUnit,
+} from "./flight-altitude-profile-strip";
+export {
+  getFlightAltitudeProfile,
+  getAltitudeProfileAt,
+  fetchTerrainElevation,
+  fetchRouteTerrain,
+  DEFAULT_CRUISE_ALTITUDE_FT,
+  DEFAULT_CLIMB_NM_PER_1000_FT,
+  DEFAULT_DESCENT_NM_PER_1000_FT,
+} from "./flight-altitude-profile";
+export type {
+  AltitudeProfilePhase,
+  AltitudeProfileSample,
+  AltitudeProfilePoint,
+  AltitudeProfileReading,
+  FlightAltitudeProfileOptions,
+  FlightAltitudeProfileResult,
+  FetchTerrainElevationOptions,
+} from "./flight-altitude-profile";

@@ -7,7 +7,7 @@
       "name": "flight",
       "type": "registry:ui",
       "title": "Flight",
-      "description": "Composable flight map components for routes, live tracking, weighted networks, geodesic ranges, ETOPS diversion areas, aircraft trails, traffic flow, a day/night terminator with in-flight sunrise and sunset, live jet-stream winds with tailwind and headwind per route, a window-seat view guide, time zone and local arrival time strips, a 3D globe chase camera, and a built-in database of 1,100+ airports.",
+      "description": "Composable flight map components for routes, live tracking, weighted networks, geodesic ranges, ETOPS diversion areas, great-circle vs. detour routes around closed airspace, aircraft trails, traffic flow, a day/night terminator with in-flight sunrise and sunset, live jet-stream winds with tailwind and headwind per route, a window-seat view guide, time zone and local arrival time strips, a linked altitude and terrain profile, a 3D globe chase camera, and a built-in database of 1,100+ airports.",
       "dependencies": ["@turf/great-circle", "@turf/bearing"],
       "registryDependencies": ["https://mapcn.dev/r/map.json"],
       "files": [
@@ -57,6 +57,11 @@
           "target": "components/ui/flight-etops.ts"
         },
         {
+          "path": "src/registry/flight-airspace.ts",
+          "type": "registry:ui",
+          "target": "components/ui/flight-airspace.ts"
+        },
+        {
           "path": "src/registry/flight-time-zones.ts",
           "type": "registry:ui",
           "target": "components/ui/flight-time-zones.ts"
@@ -67,14 +72,24 @@
           "target": "components/ui/flight-time-zones-data.ts"
         },
         {
+          "path": "src/registry/flight-chase-camera.tsx",
+          "type": "registry:ui",
+          "target": "components/ui/flight-chase-camera.tsx"
+        },
+        {
           "path": "src/registry/flight-time-zone-strip.tsx",
           "type": "registry:ui",
           "target": "components/ui/flight-time-zone-strip.tsx"
         },
         {
-          "path": "src/registry/flight-chase-camera.tsx",
+          "path": "src/registry/flight-altitude-profile.ts",
           "type": "registry:ui",
-          "target": "components/ui/flight-chase-camera.tsx"
+          "target": "components/ui/flight-altitude-profile.ts"
+        },
+        {
+          "path": "src/registry/flight-altitude-profile-strip.tsx",
+          "type": "registry:ui",
+          "target": "components/ui/flight-altitude-profile-strip.tsx"
         }
       ]
     },

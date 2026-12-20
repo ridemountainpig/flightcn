@@ -30,10 +30,15 @@ import {
   type WindowViewGuidePlayground,
   type EtopsLayerPlayground,
   ETOPS_DOCS_ROUTES,
-  type FlightTimeZonesPlayground,
-  TIME_ZONE_DOCS_FLIGHTS,
+  type AirspaceAvoidanceLayerPlayground,
+  AIRSPACE_DOCS_ROUTES,
+  AIRSPACE_DOCS_ZONE_SETS,
   type FlightChaseCameraPlayground,
   CHASE_CAMERA_DOCS_ROUTES,
+  type FlightTimeZonesPlayground,
+  TIME_ZONE_DOCS_FLIGHTS,
+  type FlightAltitudeProfilePlayground,
+  ALTITUDE_DOCS_ROUTES,
   type FlightRouteLabelPlayground,
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
@@ -167,6 +172,17 @@ const DEFAULT_ETOPS: EtopsLayerPlayground = {
 
 const ETOPS_MINUTE_OPTIONS = ["60", "120", "180", "330"];
 
+const DEFAULT_AIRSPACE: AirspaceAvoidanceLayerPlayground = {
+  route: "TPE → LHR",
+  zoneSet: "russia, ukraine, belarus",
+  marginKm: 25,
+  zoneOpacity: 0.16,
+  showGreatCircle: true,
+  showZoneLabels: true,
+  showWaypoints: true,
+  showSummary: true,
+};
+
 const DEFAULT_AIRCRAFT_TRAIL: AircraftTrailPlayground = {
   color: "#0f172a",
   altitudePalette: "aviation",
@@ -208,6 +224,15 @@ const DEFAULT_TIME_ZONES: FlightTimeZonesPlayground = {
   showZones: true,
   hour12: false,
 };
+
+const DEFAULT_ALTITUDE_PROFILE: FlightAltitudeProfilePlayground = {
+  route: "KTM \u2192 PEK",
+  cruiseAltitudeFt: 37000,
+  units: "ft",
+  terrain: true,
+};
+
+const ALTITUDE_CRUISE_OPTIONS = ["31000", "35000", "37000", "39000", "41000"];
 
 const DEFAULT_CHASE_CAMERA: FlightChaseCameraPlayground = {
   route: "TPE \u2192 SFO",
@@ -325,6 +350,7 @@ function DocSectionShell({
   controls,
   previewArgs,
   mapCenter = component.mapCenter,
+  mapZoom = component.mapZoom,
 }: {
   component: ComponentDoc;
   snippet: string;
@@ -332,8 +358,10 @@ function DocSectionShell({
   previewArgs: ComponentPreviewArgs;
   /** Overrides the component's default camera centre */
   mapCenter?: [number, number];
+  /** Overrides the component's default zoom */
+  mapZoom?: number;
 }) {
-  const zoom = useResponsiveZoom(component.mapZoom);
+  const zoom = useResponsiveZoom(mapZoom);
   const reducedMotion = useReducedMotion();
   // A stable object: the controlled map re-applies its viewport whenever
   // this changes, which would fight camera controllers in the preview.
@@ -1460,6 +1488,85 @@ function EtopsLayerDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function AirspaceAvoidanceLayerDocSection({
+  component,
+}: {
+  component: ComponentDoc;
+}) {
+  const [airspace, setAirspace] =
+    useState<AirspaceAvoidanceLayerPlayground>(DEFAULT_AIRSPACE);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "airspace-avoidance-layer", airspace }),
+    [airspace],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      from: {
+        kind: "select",
+        value: airspace.route,
+        onChange: (value) =>
+          setAirspace((prev) => ({
+            ...prev,
+            route: value as AirspaceAvoidanceLayerPlayground["route"],
+          })),
+        options: Object.keys(AIRSPACE_DOCS_ROUTES),
+      },
+      zones: {
+        kind: "select",
+        value: airspace.zoneSet,
+        onChange: (value) =>
+          setAirspace((prev) => ({ ...prev, zoneSet: value })),
+        options: Object.keys(AIRSPACE_DOCS_ZONE_SETS),
+      },
+      marginKm: {
+        kind: "number",
+        value: airspace.marginKm,
+        onChange: (value) =>
+          setAirspace((prev) => ({
+            ...prev,
+            marginKm: Math.round(clampNumber(value, 0, 300)),
+          })),
+        step: 5,
+      },
+      zoneOpacity: {
+        kind: "number",
+        value: airspace.zoneOpacity,
+        onChange: (value) =>
+          setAirspace((prev) => ({
+            ...prev,
+            zoneOpacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.02,
+      },
+      showGreatCircle: booleanControl(airspace.showGreatCircle, (value) =>
+        setAirspace((prev) => ({ ...prev, showGreatCircle: value })),
+      ),
+      showZoneLabels: booleanControl(airspace.showZoneLabels, (value) =>
+        setAirspace((prev) => ({ ...prev, showZoneLabels: value })),
+      ),
+      showWaypoints: booleanControl(airspace.showWaypoints, (value) =>
+        setAirspace((prev) => ({ ...prev, showWaypoints: value })),
+      ),
+      showSummary: booleanControl(airspace.showSummary, (value) =>
+        setAirspace((prev) => ({ ...prev, showSummary: value })),
+      ),
+    };
+  }, [airspace]);
+
+  const route = AIRSPACE_DOCS_ROUTES[airspace.route];
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+      mapCenter={route.center}
+      mapZoom={route.zoom}
+    />
+  );
+}
+
 function AircraftTrailDocSection({ component }: { component: ComponentDoc }) {
   const [trail, setTrail] = useState<AircraftTrailPlayground>(
     DEFAULT_AIRCRAFT_TRAIL,
@@ -1692,6 +1799,66 @@ function FlightTimeZonesDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function FlightAltitudeProfileDocSection({
+  component,
+}: {
+  component: ComponentDoc;
+}) {
+  const [altitude, setAltitude] = useState<FlightAltitudeProfilePlayground>(
+    DEFAULT_ALTITUDE_PROFILE,
+  );
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "flight-altitude-profile", altitude }),
+    [altitude],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      from: {
+        kind: "select",
+        value: altitude.route,
+        onChange: (value) => setAltitude((prev) => ({ ...prev, route: value })),
+        options: Object.keys(ALTITUDE_DOCS_ROUTES),
+      },
+      cruiseAltitudeFt: {
+        kind: "select",
+        value: String(altitude.cruiseAltitudeFt),
+        onChange: (value) =>
+          setAltitude((prev) => ({ ...prev, cruiseAltitudeFt: Number(value) })),
+        options: ALTITUDE_CRUISE_OPTIONS,
+      },
+      units: {
+        kind: "select",
+        value: altitude.units,
+        onChange: (value) =>
+          setAltitude((prev) => ({
+            ...prev,
+            units: value as FlightAltitudeProfilePlayground["units"],
+          })),
+        options: ["ft", "m"],
+      },
+      terrain: booleanControl(altitude.terrain, (value) =>
+        setAltitude((prev) => ({ ...prev, terrain: value })),
+      ),
+    };
+  }, [altitude]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+      mapCenter={
+        (
+          ALTITUDE_DOCS_ROUTES[altitude.route] ??
+          ALTITUDE_DOCS_ROUTES["KTM \u2192 PEK"]
+        ).center
+      }
+    />
+  );
+}
+
 function FlightChaseCameraDocSection({
   component,
 }: {
@@ -1793,10 +1960,14 @@ export function ComponentDocSection({
       return <WindowViewGuideDocSection component={component} />;
     case "etops-layer":
       return <EtopsLayerDocSection component={component} />;
-    case "flight-time-zones":
-      return <FlightTimeZonesDocSection component={component} />;
+    case "airspace-avoidance-layer":
+      return <AirspaceAvoidanceLayerDocSection component={component} />;
     case "flight-chase-camera":
       return <FlightChaseCameraDocSection component={component} />;
+    case "flight-time-zones":
+      return <FlightTimeZonesDocSection component={component} />;
+    case "flight-altitude-profile":
+      return <FlightAltitudeProfileDocSection component={component} />;
     case "aircraft-trail":
       return <AircraftTrailDocSection component={component} />;
     case "flight-flow":

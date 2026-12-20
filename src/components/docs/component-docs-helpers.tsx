@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 
 import {
   AircraftTrail,
+  AirspaceAvoidanceLayer,
   DayNightTerminator,
   WindowViewGuide,
   EtopsLayer,
   FlightAirport,
   FlightChaseCamera,
+  FlightAltitudeProfile,
+  FlightAltitudeProfileMarkers,
   FlightFlow,
   FlightMultiRoute,
   FlightNetwork,
@@ -18,6 +21,9 @@ import {
   FlightTimeZoneStrip,
   FlightTracker,
   JetStreamLayer,
+  type AirspaceZoneId,
+  type AltitudeUnit,
+  type FlightAltitudeProfileResult,
 } from "@/registry/flight";
 import type { FlightChaseCameraMode } from "@/registry/flight";
 import { SatelliteOrbit, SatelliteOrbits } from "@/registry/satellite-orbit";
@@ -165,6 +171,37 @@ export type EtopsLayerPlayground = {
   interactive: boolean;
 };
 
+/** Docs playground routes, each with a globe centre and zoom that frame the detour. */
+export const AIRSPACE_DOCS_ROUTES: Record<
+  "TPE → LHR" | "HND → LHR" | "HEL → NRT" | "ICN → FRA",
+  { from: string; to: string; center: [number, number]; zoom: number }
+> = {
+  "TPE → LHR": { from: "TPE", to: "LHR", center: [62, 44], zoom: 1.55 },
+  "HND → LHR": { from: "HND", to: "LHR", center: [72, 50], zoom: 1.45 },
+  "HEL → NRT": { from: "HEL", to: "NRT", center: [110, 68], zoom: 1.05 },
+  "ICN → FRA": { from: "ICN", to: "FRA", center: [68, 46], zoom: 1.5 },
+};
+
+/** Zone sets the docs playground offers for `zones`. */
+export const AIRSPACE_DOCS_ZONE_SETS: Record<string, readonly string[]> = {
+  "russia, ukraine, belarus": ["russia", "ukraine", "belarus"],
+  "+ north-korea": ["russia", "ukraine", "belarus", "north-korea"],
+  "+ iran": ["russia", "ukraine", "belarus", "iran"],
+  "russia only": ["russia"],
+  none: [],
+};
+
+export type AirspaceAvoidanceLayerPlayground = {
+  route: keyof typeof AIRSPACE_DOCS_ROUTES;
+  zoneSet: keyof typeof AIRSPACE_DOCS_ZONE_SETS;
+  marginKm: number;
+  zoneOpacity: number;
+  showGreatCircle: boolean;
+  showZoneLabels: boolean;
+  showWaypoints: boolean;
+  showSummary: boolean;
+};
+
 export type AircraftTrailPlayground = {
   color: string;
   altitudePalette: "none" | "aviation" | "warm";
@@ -300,6 +337,105 @@ function timeZoneDocsFlight(play: FlightTimeZonesPlayground) {
   return { ...flight, departure: `${TIME_ZONE_DOCS_DATE}T${play.departure}` };
 }
 
+export type FlightAltitudeProfilePlayground = {
+  /** "KTM → PEK" */
+  route: string;
+  cruiseAltitudeFt: number;
+  units: AltitudeUnit;
+  terrain: boolean;
+};
+
+/** Routes for the altitude profile playground, picked for their terrain. */
+export const ALTITUDE_DOCS_ROUTES: Record<
+  string,
+  {
+    from: string;
+    to: string;
+    durationMinutes: number;
+    center: [number, number];
+  }
+> = {
+  "KTM \u2192 PEK": {
+    from: "KTM",
+    to: "PEK",
+    durationMinutes: 330,
+    center: [101, 29],
+  },
+  "DEL \u2192 LHR": {
+    from: "DEL",
+    to: "LHR",
+    durationMinutes: 560,
+    center: [38, 42],
+  },
+  "SFO \u2192 DEN": {
+    from: "SFO",
+    to: "DEN",
+    durationMinutes: 150,
+    center: [-114, 33],
+  },
+  "LIM \u2192 LPB": {
+    from: "LIM",
+    to: "LPB",
+    durationMinutes: 115,
+    center: [-73, -18],
+  },
+};
+
+function altitudeDocsRoute(play: FlightAltitudeProfilePlayground) {
+  return (
+    ALTITUDE_DOCS_ROUTES[play.route] ?? ALTITUDE_DOCS_ROUTES["KTM \u2192 PEK"]
+  );
+}
+
+/** Profile strip over the map, with the map marker following the pointer. */
+function AltitudeProfilePreview({
+  play,
+}: {
+  play: FlightAltitudeProfilePlayground;
+}) {
+  const route = altitudeDocsRoute(play);
+  const [progress, setProgress] = useState(0.42);
+  const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(
+    null,
+  );
+  return (
+    <>
+      <FlightRoute
+        key={`${route.from}-${route.to}`}
+        from={route.from}
+        to={route.to}
+        showAirports
+        showLabel
+        hoverEffect={false}
+        animate={{ progress }}
+      />
+      <FlightAltitudeProfileMarkers
+        from={route.from}
+        to={route.to}
+        profile={profile}
+        progress={progress}
+        units={play.units}
+      />
+      <div className="pointer-events-none absolute inset-x-2 bottom-2 sm:inset-x-3 sm:bottom-3">
+        <FlightAltitudeProfile
+          from={route.from}
+          to={route.to}
+          durationMinutes={route.durationMinutes}
+          cruiseAltitudeFt={play.cruiseAltitudeFt}
+          units={play.units}
+          terrain={play.terrain ? "open-meteo" : false}
+          progress={progress}
+          onProgressChange={setProgress}
+          onProfileChange={setProfile}
+          compact
+          height={72}
+          className="pointer-events-auto border-black/10 bg-white/95 p-2.5 backdrop-blur sm:p-3"
+        />
+      </div>
+    </>
+  );
+}
+
 export type FlightChaseCameraPlayground = {
   /** "TPE → SFO" */
   route: string;
@@ -393,15 +529,20 @@ export type ComponentPreviewArgs =
   | { id: "jet-stream-layer"; jetStream: JetStreamLayerPlayground }
   | { id: "window-view-guide"; windowView: WindowViewGuidePlayground }
   | { id: "etops-layer"; etops: EtopsLayerPlayground }
-  | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
-  | { id: "flight-flow"; flow: FlightFlowPlayground }
-  | { id: "flight-time-zones"; timeZones: FlightTimeZonesPlayground }
   | {
       id: "flight-chase-camera";
       chaseCamera: FlightChaseCameraPlayground;
       /** Keeps the playground in step with the mode buttons on the map. */
       onModeChange?: (mode: FlightChaseCameraMode) => void;
     }
+  | {
+      id: "airspace-avoidance-layer";
+      airspace: AirspaceAvoidanceLayerPlayground;
+    }
+  | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
+  | { id: "flight-flow"; flow: FlightFlowPlayground }
+  | { id: "flight-time-zones"; timeZones: FlightTimeZonesPlayground }
+  | { id: "flight-altitude-profile"; altitude: FlightAltitudeProfilePlayground }
   | { id: "satellite-orbit"; satellite: SatelliteOrbitPlayground }
   | { id: "satellite-orbits"; satellites: SatelliteOrbitPlayground };
 
@@ -418,6 +559,8 @@ export function renderComponentPreview(
           onModeChange={args.onModeChange}
         />
       );
+    case "flight-altitude-profile":
+      return <AltitudeProfilePreview play={args.altitude} />;
     case "flight-time-zones": {
       const flight = timeZoneDocsFlight(args.timeZones);
       return (
@@ -677,6 +820,28 @@ export function renderComponentPreview(
         />
       );
     }
+    case "airspace-avoidance-layer": {
+      const route = AIRSPACE_DOCS_ROUTES[args.airspace.route];
+      return (
+        <>
+          <AirspaceAvoidanceLayer
+            from={route.from}
+            to={route.to}
+            zones={
+              AIRSPACE_DOCS_ZONE_SETS[args.airspace.zoneSet] as AirspaceZoneId[]
+            }
+            marginKm={args.airspace.marginKm}
+            zoneOpacity={args.airspace.zoneOpacity}
+            showGreatCircle={args.airspace.showGreatCircle}
+            showZoneLabels={args.airspace.showZoneLabels}
+            showWaypoints={args.airspace.showWaypoints}
+            showSummary={args.airspace.showSummary}
+          />
+          <FlightAirport code={route.from} />
+          <FlightAirport code={route.to} />
+        </>
+      );
+    }
     case "aircraft-trail":
       return (
         <AircraftTrail
@@ -791,6 +956,60 @@ export function buildSnippet(args: ComponentPreviewArgs): string {
   />
 </Map>`,
       );
+    }
+    case "flight-altitude-profile": {
+      const route = altitudeDocsRoute(args.altitude);
+      const { cruiseAltitudeFt, units, terrain } = args.altitude;
+      const center = route.center.join(", ");
+      return `import { useState } from "react";
+${withSnippetImports(
+  [
+    "FlightAltitudeProfile",
+    "FlightAltitudeProfileMarkers",
+    "FlightRoute",
+    "type FlightAltitudeProfileResult",
+  ],
+  "@/components/ui/flight",
+  `const [progress, setProgress] = useState(0.4);
+const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(null);
+
+<>
+  <Map center={[${center}]} zoom={2.6}>
+    <FlightRoute from="${route.from}" to="${route.to}" showAirports showLabel animate={{ progress }} />
+    <FlightAltitudeProfileMarkers
+      from="${route.from}"
+      to="${route.to}"
+      profile={profile}
+      progress={progress}${
+        units === "m"
+          ? `
+      units="m"`
+          : ""
+      }
+    />
+  </Map>
+
+  <FlightAltitudeProfile
+    from="${route.from}"
+    to="${route.to}"
+    durationMinutes={${route.durationMinutes}}
+    cruiseAltitudeFt={${cruiseAltitudeFt}}${
+      terrain
+        ? ""
+        : `
+    terrain={false}`
+    }${
+      units === "m"
+        ? `
+    units="m"`
+        : ""
+    }
+    progress={progress}
+    onProgressChange={setProgress}
+    onProfileChange={setProfile}
+  />
+</>`,
+)}`;
     }
     case "flight-time-zones": {
       const flight = timeZoneDocsFlight(args.timeZones);
@@ -1074,6 +1293,32 @@ ${aircraftProps}
     showLabels={${etops.showLabels}}
     interactive={${etops.interactive}}
   />
+</Map>`,
+      );
+    }
+    case "airspace-avoidance-layer": {
+      const { airspace } = args;
+      const route = AIRSPACE_DOCS_ROUTES[airspace.route];
+      const zones = AIRSPACE_DOCS_ZONE_SETS[airspace.zoneSet]
+        .map((zone) => `"${zone}"`)
+        .join(", ");
+      return withSnippetImports(
+        ["AirspaceAvoidanceLayer", "FlightAirport"],
+        "@/components/ui/flight",
+        `<Map projection={{ type: "globe" }} center={[${route.center[0]}, ${route.center[1]}]} zoom={${route.zoom}}>
+  <AirspaceAvoidanceLayer
+    from="${route.from}"
+    to="${route.to}"
+    zones={[${zones}]}
+    marginKm={${airspace.marginKm}}
+    zoneOpacity={${airspace.zoneOpacity}}
+    showGreatCircle={${airspace.showGreatCircle}}
+    showZoneLabels={${airspace.showZoneLabels}}
+    showWaypoints={${airspace.showWaypoints}}
+    showSummary={${airspace.showSummary}}
+  />
+  <FlightAirport code="${route.from}" />
+  <FlightAirport code="${route.to}" />
 </Map>`,
       );
     }
