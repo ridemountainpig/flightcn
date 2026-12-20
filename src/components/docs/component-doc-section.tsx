@@ -44,7 +44,11 @@ import {
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
 } from "./component-docs-helpers";
-import { type ComponentDoc } from "./component-docs-config";
+import {
+  componentDocs,
+  satelliteComponentDocs,
+  type ComponentDoc,
+} from "./component-docs-config";
 import { DocsMapMountWhenVisible } from "./docs-map-mount-when-visible";
 import { PropsTable, type ControlConfig, type ControlMap } from "./props-table";
 import {
@@ -384,8 +388,8 @@ function DocSectionShell({
       id={component.id}
       className="min-w-0 scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
     >
-      <p className="section-kicker">Component</p>
-      <h2 className="mt-3 text-xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-2xl">
+      <ChapterEyebrow id={component.id} />
+      <h2 className="mt-3 text-2xl font-semibold tracking-[-0.035em] text-slate-950 sm:text-[28px]">
         {component.name}
       </h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -2054,4 +2058,23 @@ export function ComponentDocSection({
     case "satellite-orbits":
       return <SatelliteOrbitsDocSection component={component} />;
   }
+}
+
+/** "03 / 19 · Flight": the launch video's chapter line for a docs section. */
+function ChapterEyebrow({ id }: { id: string }) {
+  const satellite = satelliteComponentDocs.some((doc) => doc.id === id);
+  const list = satellite ? satelliteComponentDocs : componentDocs;
+  const index = list.findIndex((doc) => doc.id === id);
+  if (index < 0) return <p className="section-kicker">Component</p>;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <p className="flex items-center gap-3 font-mono text-[11px] tracking-[0.18em] text-slate-500 uppercase">
+      <span className="text-orange-700">{pad(index + 1)}</span>
+      <span>/ {pad(list.length)}</span>
+      <span aria-hidden="true">·</span>
+      <span className="text-orange-700">
+        {satellite ? "Satellite" : "Flight"} component
+      </span>
+    </p>
+  );
 }

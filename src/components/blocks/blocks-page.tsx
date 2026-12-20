@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
+import { PageHorizon } from "@/components/page-horizon";
 import { BlockCard } from "@/components/blocks/block-card";
 import { blocksConfig } from "@/components/blocks/blocks-config";
 import {
@@ -33,11 +34,16 @@ export function BlocksPage() {
     <main
       id="main-content"
       tabIndex={-1}
-      className="bg-background min-h-screen text-slate-950"
+      className="bg-background min-h-screen overflow-x-clip text-slate-950"
     >
       <div className="site-shell">
         <AppHeader />
-        <section id="page-content" tabIndex={-1} className="pt-10 sm:pt-14">
+        <section
+          id="page-content"
+          tabIndex={-1}
+          className="relative isolate pt-10 pb-28 sm:pt-14 sm:pb-40"
+        >
+          <PageHorizon />
           <p className="section-kicker">Blocks</p>
           <h1 className="section-title mt-4">
             Building blocks for flight and orbital interfaces.
@@ -65,7 +71,7 @@ export function BlocksPage() {
             ))}
           </p>
         </section>
-        <div className="mt-10 grid gap-6 sm:mt-14 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-14">
+        <div className="relative mt-10 grid gap-6 sm:mt-14 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-14">
           <DocsSidebar groups={BLOCK_GROUPS} label="Browse blocks" />
           <div className="flex min-w-0 flex-col gap-16 sm:gap-20">
             {blocksConfig.map((block) => (
