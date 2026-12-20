@@ -48,62 +48,77 @@ export function RecipesPage() {
           </p>
         </section>
 
-        <div className="mt-10 grid gap-4 sm:mt-14 lg:grid-cols-2">
-          {recipesConfig.map((recipe, index) => {
-            const Demo = recipe.demo;
-            const featured = index === 0;
-            return (
-              <article
-                key={recipe.slug}
-                aria-label={recipe.title}
-                className={cn(
-                  "group flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-2 transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-[0_18px_40px_-24px_rgb(14_20_32/0.35)]",
-                  featured && "lg:col-span-2",
-                )}
+        <div className="mt-10 flex flex-col gap-4 sm:mt-14">
+          {renderRecipeCard(0)}
+          {/* Two balanced columns on desktop so cards keep their own height
+              instead of stretching to the taller demo beside them. On mobile
+              the column wrappers dissolve and `order` restores 02, 03, 04… */}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+            {[1, 0].map((parity) => (
+              <div
+                key={parity}
+                className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4"
               >
-                <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-500 sm:h-96 lg:h-[480px]">
-                  <Demo />
-                </DocsMapMountWhenVisible>
-                <div className="flex flex-1 flex-col px-4 pt-5 pb-4 sm:px-5">
-                  <div className="flex items-center gap-3 font-mono text-[10px] tracking-[0.15em] text-slate-500 uppercase">
-                    <span className="text-orange-700">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <span className="truncate">
-                      {recipe.components.map((c) => c.name).join(" · ")}
-                    </span>
-                  </div>
-                  <h2 className="mt-2.5 text-lg font-medium tracking-[-0.02em] text-slate-950 sm:text-xl">
-                    <Link
-                      href={`/recipes/${recipe.slug}`}
-                      className="hover:text-orange-700"
-                    >
-                      {recipe.title}
-                    </Link>
-                  </h2>
-                  <p className="mt-2 max-w-2xl flex-1 text-sm leading-6 text-slate-600">
-                    {recipe.description}
-                  </p>
-                  <Link
-                    href={`/recipes/${recipe.slug}`}
-                    aria-label={`Read the recipe: ${recipe.title}`}
-                    className="mt-4 inline-flex items-center gap-1 self-start text-sm font-medium text-orange-700 hover:text-orange-800"
-                  >
-                    Read the recipe
-                    <ArrowUpRight
-                      size={14}
-                      className="link-arrow"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
+                {recipesConfig.map((_, index) =>
+                  index > 0 && index % 2 === parity
+                    ? renderRecipeCard(index)
+                    : null,
+                )}
+              </div>
+            ))}
+          </div>
         </div>
 
         <AppFooter />
       </div>
     </main>
+  );
+}
+
+function renderRecipeCard(index: number) {
+  const recipe = recipesConfig[index];
+  const Demo = recipe.demo;
+  return (
+    <article
+      key={recipe.slug}
+      aria-label={recipe.title}
+      style={{ order: index }}
+      className={cn(
+        "group flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-2 transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-[0_18px_40px_-24px_rgb(14_20_32/0.35)]",
+      )}
+    >
+      <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-500 sm:h-96 lg:h-[480px]">
+        <Demo />
+      </DocsMapMountWhenVisible>
+      <div className="flex flex-1 flex-col px-4 pt-5 pb-4 sm:px-5">
+        <div className="flex items-center gap-3 font-mono text-[10px] tracking-[0.15em] text-slate-500 uppercase">
+          <span className="text-orange-700">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <span className="truncate">
+            {recipe.components.map((c) => c.name).join(" · ")}
+          </span>
+        </div>
+        <h2 className="mt-2.5 text-lg font-medium tracking-[-0.02em] text-slate-950 sm:text-xl">
+          <Link
+            href={`/recipes/${recipe.slug}`}
+            className="hover:text-orange-700"
+          >
+            {recipe.title}
+          </Link>
+        </h2>
+        <p className="mt-2 max-w-2xl flex-1 text-sm leading-6 text-slate-600">
+          {recipe.description}
+        </p>
+        <Link
+          href={`/recipes/${recipe.slug}`}
+          aria-label={`Read the recipe: ${recipe.title}`}
+          className="mt-4 inline-flex items-center gap-1 self-start text-sm font-medium text-orange-700 hover:text-orange-800"
+        >
+          Read the recipe
+          <ArrowUpRight size={14} className="link-arrow" aria-hidden="true" />
+        </Link>
+      </div>
+    </article>
   );
 }
