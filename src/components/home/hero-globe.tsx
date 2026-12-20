@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 
 import { Map, useMap } from "@/components/ui/map";
@@ -21,6 +21,12 @@ const NIGHT_OVER_ASIA = "2026-12-20T14:00:00Z";
 
 const CENTER: [number, number] = [126, 24];
 
+/** Spin speed of the idle globe, in degrees of longitude per second. */
+const SPIN_DEG_PER_SEC = 4;
+/** How long the globe waits after a drag before it spins again. */
+const RESUME_AFTER_MS = 2500;
+
+/** Routes on every side of the globe, so there is always one in view. */
 const ROUTES: readonly FlightRouteData[] = [
   { from: "TPE", to: "LHR" },
   { from: "SIN", to: "SYD" },
@@ -28,7 +34,18 @@ const ROUTES: readonly FlightRouteData[] = [
   { from: "ICN", to: "JFK" },
   { from: "SIN", to: "DXB" },
   { from: "TPE", to: "SIN" },
+  { from: "DXB", to: "CDG" },
+  { from: "LHR", to: "JFK" },
+  { from: "JFK", to: "GRU" },
+  { from: "LAX", to: "SYD" },
 ];
+
+/** Planes besides the hero TPE → SFO flight, each on its own clock. */
+const TRAFFIC = [
+  { from: "LHR", to: "JFK", duration: 22000 },
+  { from: "SIN", to: "DXB", duration: 26000 },
+  { from: "LAX", to: "SYD", duration: 30000 },
+] as const;
 
 /** Per theme: the globe's ground, water, atmosphere and route colours. */
 const LOOK = {
@@ -42,19 +59,20 @@ const LOOK = {
   },
   light: {
     land: "#ffffff",
-    water: "#dde4ec",
-    sky: { sky: "#f6f7f9", horizon: "#cfd9e5", fog: "#f6f7f9" },
-    route: "#e07a12",
+    water: "#cdd8e5",
+    sky: { sky: "#f6f7f9", horizon: "#b9c9dc", fog: "#f6f7f9" },
+    route: "#d9730d",
     highlight: "#b45309",
-    glow: 0.14,
+    glow: 0.2,
   },
 } as const;
 
+/** An airport: a lit dot with a ring that pings outward. */
 const airportDot = (
-  <span
-    aria-hidden="true"
-    className="block size-2.5 rounded-full border-2 border-white bg-orange-600 shadow-[0_0_0_4px_rgb(217_115_13/0.2)] dark:border-[#05070b] dark:bg-[#ffe2b0] dark:shadow-[0_0_0_4px_rgb(255_173_66/0.28),0_0_14px_rgb(255_173_66/0.7)]"
-  />
+  <span aria-hidden="true" className="hero-airport relative block size-3">
+    <span className="hero-airport-ping absolute inset-0 rounded-full" />
+    <span className="absolute inset-0 rounded-full border-2 border-white bg-[#c2410c] shadow-[0_1px_4px_rgb(14_20_32/0.35)] dark:border-[#05070b] dark:bg-[#ffe2b0] dark:shadow-[0_0_0_4px_rgb(255_173_66/0.28),0_0_14px_rgb(255_173_66/0.7)]" />
+  </span>
 );
 
 function readTheme(): Theme {
@@ -91,6 +109,89 @@ function useGlobeZoom() {
     return () => window.removeEventListener("resize", update);
   }, []);
   return zoom;
+}
+
+/**
+ * Turns the globe slowly when nobody is touching it. A drag spins it by hand
+ * (with inertia); the idle spin picks up again a moment later, from wherever
+ * the globe was left. Paused while off screen, in a hidden tab, or for
+ * reduced motion. Also applies the responsive zoom.
+ */
+function GlobeMotion({ zoom, spin }: { zoom: number; spin: boolean }) {
+  const { map, isLoaded } = useMap();
+  const zoomRef = useRef(zoom);
+
+  useEffect(() => {
+    if (!map || zoomRef.current === zoom) return;
+    zoomRef.current = zoom;
+    map.easeTo({ zoom, duration: 600 });
+  }, [map, zoom]);
+
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    // The globe is decoration for screen readers: keep it out of tab order.
+    map.getCanvas().tabIndex = -1;
+    if (!spin) return;
+
+    let frame = 0;
+    let last = 0;
+    let held = false;
+    let resumeAt = 0;
+    let onScreen = true;
+
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const dt = last ? Math.min(now - last, 64) : 0;
+      last = now;
+      if (held || !onScreen || document.hidden || now < resumeAt) return;
+      if (map.isMoving()) return;
+      const center = map.getCenter();
+      // Drift back toward a gentle tilt after a drag moved it north or south.
+      const lat =
+        center.lat + (CENTER[1] - center.lat) * Math.min(dt / 4000, 1);
+      map.jumpTo({
+        center: [center.lng - (SPIN_DEG_PER_SEC * dt) / 1000, lat],
+      });
+    };
+
+    const hold = () => {
+      held = true;
+    };
+    const release = () => {
+      held = false;
+      resumeAt = performance.now() + RESUME_AFTER_MS;
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+    });
+    observer.observe(map.getContainer());
+
+    map.on("mousedown", hold);
+    map.on("touchstart", hold);
+    map.on("dragstart", hold);
+    map.on("dragend", release);
+    map.on("mouseup", release);
+    map.on("touchend", release);
+    frame = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      map.off("mousedown", hold);
+      map.off("touchstart", hold);
+      map.off("dragstart", hold);
+      map.off("dragend", release);
+      map.off("mouseup", release);
+      map.off("touchend", release);
+    };
+  }, [map, isLoaded, spin]);
+
+  return null;
+}
+
+/** Drag to turn the globe only with a mouse or pen; touch keeps scrolling. */
+function canDrag() {
+  return window.matchMedia("(pointer: fine)").matches;
 }
 
 /**
@@ -138,13 +239,15 @@ function GlobeStyle({
 
 /**
  * The home hero's globe. Day: a white globe with amber routes. Night:
- * CARTO Dark Matter with NASA's Black Marble city lights. A plane with
- * navigation lights flies TPE → SFO. The globe fades in once its first
+ * CARTO Dark Matter with NASA's Black Marble city lights. It spins slowly
+ * and can be dragged. A plane with navigation lights flies TPE → SFO while
+ * smaller traffic crosses the other side. The globe fades in once its first
  * frame (and, at night, the city lights) is drawn, so nothing pops in.
  */
 export function HeroGlobe() {
   const reducedMotion = useReducedMotion();
   const zoom = useGlobeZoom();
+  const [draggable] = useState(canDrag);
   const theme = useDocumentTheme();
   const look = LOOK[theme];
 
@@ -174,12 +277,19 @@ export function HeroGlobe() {
         projection={{ type: "globe" }}
         center={CENTER}
         zoom={zoom}
-        viewport={{ center: CENTER, zoom }}
-        onViewportChange={() => {}}
-        interactive={false}
+        interactive={draggable}
+        dragPan={draggable}
+        dragRotate={false}
+        scrollZoom={false}
+        boxZoom={false}
+        doubleClickZoom={false}
+        keyboard={false}
+        touchZoomRotate={false}
+        touchPitch={false}
         attributionControl={{ compact: true }}
       >
         <GlobeStyle theme={theme} onFirstFrame={onFirstFrame} />
+        <GlobeMotion zoom={zoom} spin={!reducedMotion} />
         {theme === "dark" ? (
           <NightLightsLayer
             time={NIGHT_OVER_ASIA}
@@ -203,7 +313,7 @@ export function HeroGlobe() {
           routes={ROUTES}
           color={look.route}
           width={1.6}
-          opacity={0.9}
+          opacity={1}
           interactive={false}
           hoverEffect={false}
           showAirports
@@ -227,6 +337,27 @@ export function HeroGlobe() {
               "text-slate-950 drop-shadow-[0_2px_6px_rgb(0_0_0/0.35)]",
           }}
         />
+        {reducedMotion
+          ? null
+          : TRAFFIC.map(({ from, to, duration }) => (
+              <FlightRoute
+                key={`${from}-${to}`}
+                from={from}
+                to={to}
+                color={look.route}
+                width={0}
+                opacity={0}
+                interactive={false}
+                hoverEffect={false}
+                animate={{
+                  duration,
+                  icon: <NavLightsPlane />,
+                  iconSize: 24,
+                  iconClassName:
+                    "text-slate-800 drop-shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
+                }}
+              />
+            ))}
       </Map>
     </div>
   );
