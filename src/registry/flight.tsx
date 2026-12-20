@@ -1850,7 +1850,7 @@ function normalizeLngLat(coord: [number, number]): [number, number] {
 }
 
 /**
- * Calculate airplane rotation (degrees CW from screen-up, 0-360).
+ * Calculate airplane rotation (degrees CW from map-up, 0-360).
  * Prefer screen-space tangent so the icon follows the visible arc under globe
  * and other non-linear projections; fall back to geographic bearing.
  */
@@ -1870,7 +1870,12 @@ function calculateMarkerRotation(
   while (continuousToLng - normalizedFrom[0] < -180) continuousToLng += 360;
   const continuousTo: [number, number] = [continuousToLng, normalizedTo[1]];
 
-  if (map) {
+  // The marker uses map rotation alignment, which subtracts the map's
+  // bearing, so a screen-space angle gets the bearing added back. On a
+  // pitched map the screen tangent is foreshortened; the geographic bearing
+  // is the right in-plane angle there.
+  if (map && map.getPitch() < 1) {
+    const mapBearing = map.getBearing();
     try {
       const fromPoint = map.project(normalizedFrom);
       const toPoint = map.project(continuousTo);
@@ -1882,7 +1887,7 @@ function calculateMarkerRotation(
         Number.isFinite(dy) &&
         (dx !== 0 || dy !== 0)
       ) {
-        const degrees = (Math.atan2(dx, -dy) * 180) / Math.PI;
+        const degrees = (Math.atan2(dx, -dy) * 180) / Math.PI + mapBearing;
         return ((degrees % 360) + 360) % 360;
       }
     } catch {
@@ -2465,6 +2470,8 @@ export {
   FlightRange,
   EtopsLayer,
   analyzeEtopsRoute,
+  AirspaceAvoidanceLayer,
+  analyzeAirspaceAvoidance,
   AircraftTrail,
   FlightFlow,
   DayNightTerminator,
@@ -2485,6 +2492,8 @@ export type {
   FlightRangeProps,
   EtopsLayerProps,
   EtopsRouteAnalysisOptions,
+  AirspaceAvoidanceLayerProps,
+  AirspaceAvoidanceAnalysisOptions,
   AircraftTrailAltitudeColorStop,
   AircraftTrailPosition,
   AircraftTrailProps,
@@ -2587,6 +2596,39 @@ export type {
   EtopsRouteAnalysis,
   EtopsRouteOptions,
 } from "./flight-etops";
+export {
+  AIRSPACE_ZONES,
+  AIRSPACE_DEFAULT_CRUISE_KNOTS,
+  AIRSPACE_DEFAULT_FUEL_BURN_KG_PER_HOUR,
+  AIRSPACE_DEFAULT_MARGIN_KM,
+  findAirspaceAvoidanceRoute,
+  resolveAirspaceZones,
+  getAirspaceZoneRings,
+  getAirspaceZoneLabelPoint,
+  isInsideAirspaceZone,
+  formatAirspaceMinutes,
+} from "./flight-airspace";
+export type {
+  AirspaceGeometry,
+  AirspaceZone,
+  AirspaceZoneId,
+  AirspaceZoneInput,
+  AirspaceAvoidanceOptions,
+  AirspaceAvoidanceAnalysis,
+} from "./flight-airspace";
+
+export {
+  FlightChaseCamera,
+  getGreatCircleChaseTarget,
+  FLIGHT_CHASE_CAMERA_MODES,
+  FLIGHT_CHASE_CAMERA_SHOTS,
+} from "./flight-chase-camera";
+export type {
+  FlightChaseCameraProps,
+  FlightChaseCameraMode,
+  FlightChaseCameraShot,
+  FlightChaseCameraTarget,
+} from "./flight-chase-camera";
 
 export {
   FlightTimeZoneStrip,
@@ -2611,3 +2653,30 @@ export type {
   TimeZoneCrossing,
   JetLagTip,
 } from "./flight-time-zones";
+export {
+  FlightAltitudeProfile,
+  FlightAltitudeProfileMarkers,
+} from "./flight-altitude-profile-strip";
+export type {
+  FlightAltitudeProfileProps,
+  FlightAltitudeProfileMarkersProps,
+  AltitudeUnit,
+} from "./flight-altitude-profile-strip";
+export {
+  getFlightAltitudeProfile,
+  getAltitudeProfileAt,
+  fetchTerrainElevation,
+  fetchRouteTerrain,
+  DEFAULT_CRUISE_ALTITUDE_FT,
+  DEFAULT_CLIMB_NM_PER_1000_FT,
+  DEFAULT_DESCENT_NM_PER_1000_FT,
+} from "./flight-altitude-profile";
+export type {
+  AltitudeProfilePhase,
+  AltitudeProfileSample,
+  AltitudeProfilePoint,
+  AltitudeProfileReading,
+  FlightAltitudeProfileOptions,
+  FlightAltitudeProfileResult,
+  FetchTerrainElevationOptions,
+} from "./flight-altitude-profile";

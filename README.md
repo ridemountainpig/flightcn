@@ -39,19 +39,22 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Controlled live-flight tracking with completed and remaining route segments
 - Weighted flight networks, geodesic range bands, and route annotations
 - ETOPS diversion areas for twin-engine aircraft, with the stretches of a route beyond the limit
+- Great circle vs. detour around closed airspace, with the extra distance, flying time and fuel
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
 - Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
 - City lights on the night side from NASA's Black Marble imagery, fading in at dusk and out at dawn
 - Live jet-stream winds (250 hPa) with outbound and return tailwind, headwind and time difference on a route
 - Window seat guide: sunrise, sunset, landmarks and aurora per window side, with a recommended seat
 - Local departure and arrival times, time zones and the date line along a route, and jet lag tips
+- Altitude and terrain profile under the map, linked to the aircraft on the map, with top of climb and top of descent
+- A 3D globe chase camera that follows an aircraft from behind the tail, in orbit or low and looking ahead, and hands control back when you drag
 - Globe-based satellite orbit overlays with ground tracks and animated markers
 - Custom satellite SVG marker support for orbital visualizations
 - Optional airport labels, hover states, and route animation
 - Built-in airport registry with `code`, `name`, `city`, `country`, `latitude`, and `longitude`
 - 12 prebuilt blocks — dashboards, route pickers, traffic flows, and orbit trackers — installable with one shadcn command
 - Interactive [playground](https://flightcn.yencheng.dev/playground) for composing visualizations and copying the generated React code
-- Step-by-step [recipes](https://flightcn.yencheng.dev/recipes) — live flight tracker, airline route map, flight history map, day and night flight map, jet stream, window seat guide, ETOPS diversion map, flight time zones and night lights, each with a demo and full code
+- Step-by-step [recipes](https://flightcn.yencheng.dev/recipes) — live flight tracker, airline route map, flight history map, day and night flight map, jet stream, window seat guide, ETOPS diversion map, airspace detours, flight time zones, a 3D chase camera and night lights, each with a demo and full code
 - A free [flight passport](https://flightcn.yencheng.dev/passport) — paste your flights to get a lifetime map, travel stats, and a year in review you can share
 
 ## Install
@@ -77,9 +80,13 @@ Installed files:
 - `components/ui/flight-window-view.ts`
 - `components/ui/flight-window-view-guide.tsx`
 - `components/ui/flight-etops.ts`
+- `components/ui/flight-airspace.ts`
+- `components/ui/flight-chase-camera.tsx`
 - `components/ui/flight-time-zones.ts`
 - `components/ui/flight-time-zones-data.ts`
 - `components/ui/flight-time-zone-strip.tsx`
+- `components/ui/flight-altitude-profile.ts`
+- `components/ui/flight-altitude-profile-strip.tsx`
 
 ### Satellite
 
@@ -164,9 +171,21 @@ Tell passengers which window to look out of. Give it the airports and a departur
 
 Draw the ETOPS area of operation for twin-engine aircraft: a circle around each alternate airport sized by the approved one-engine flying time (`etopsMinutes` of 60, 120, 180 or 330, at `speedKnots`, default 420). Add `from` and `to` and the route turns red wherever the nearest alternate is beyond the limit; hovering it shows the nearest alternate and the diversion time. `analyzeEtopsRoute` returns the same analysis outside React. Distances are still-air great-circle distances, so treat it as a visual approximation, not flight planning.
 
+### `AirspaceAvoidanceLayer`
+
+Show why a flight can't fly the shortest route. Give it `from` and `to` and it draws the closed airspace as translucent polygons, the ideal great circle as a dashed line and the shortest route that stays out of every zone as a solid one, with the extra distance, flying time and fuel. Built-in sample zones cover Russia, Ukraine, Belarus, North Korea and Iran (simplified Natural Earth borders); pass `zones` your own GeoJSON Polygons, MultiPolygons, Features or FeatureCollections. A zone that contains the origin or destination can't be avoided, so it is left out of the detour and the map and reported in `ignoredZones`. `marginKm` (default 25) moves each corner of the detour that far outward from its border vertex; the legs between corners only avoid crossing it. Time and fuel use `cruiseSpeedKnots` (default 480) and `fuelBurnKgPerHour` (default 6000) in still air. `analyzeAirspaceAvoidance` returns the same analysis outside React. Treat it as a visual approximation, not flight planning.
+
 ### `FlightTimeZoneStrip`
 
 Answer the passenger's clock questions for one flight: local departure and arrival times with UTC offsets, the time difference and calendar day change, every time zone boundary and the International Date Line along the great circle, the stretch that is night at the destination, and simple jet lag tips. A departure string without an offset is read as local time at the origin, every built-in airport has an IANA time zone, and offsets come from the browser's Intl data, so daylight saving time is handled. `FlightTimeZoneCrossings` marks the same boundaries and the date line on the map, and `getFlightTimeline` returns the data outside React.
+
+### `FlightAltitudeProfile`
+
+Add the side view under the map: the aircraft's altitude from takeoff to landing, the ground along the great circle and the top of climb (TOC) and top of descent (TOD). Hover, drag or use the arrow keys on it to read altitude, height above the ground and the distance to TOD; `onProgressChange` drives FlightRoute's `animate={{ progress }}` so the aircraft on the map follows, and `FlightAltitudeProfileMarkers` marks TOC, TOD and the aircraft's altitude on the map. Terrain comes from Open-Meteo's free elevation API by default, or pass your own elevations in meters; pass `altitudes` in feet to draw a recorded track instead of the modelled climb, cruise and 3° descent. `getFlightAltitudeProfile` returns the data outside React. The model is an illustration, not a flight plan.
+
+### `FlightChaseCamera`
+
+Make a replay feel like a film: a controller you drop inside a globe `<Map>` that keeps the camera on the aircraft. Pass the same `from`, `to` and `progress` you give `FlightTracker` or `FlightRoute`'s animation, or a live `position` (and `heading`), and pick a `mode`: `"chase"` behind the tail, `"orbit"` circling the aircraft, or `"forward"` low and looking out to the horizon. Moves are eased with the heading so playback stays smooth. Dragging, rotating or tilting the map hands the camera back to the user, wheel zoom adjusts the shot, and the built-in Re-lock button (or the `locked` prop) takes it again. It draws nothing itself.
 
 ### `AircraftTrail`
 
@@ -220,7 +239,10 @@ Step-by-step guides for the things people actually build with flightcn — each 
 - [How to show the jet stream and tailwinds on a flight map](https://flightcn.yencheng.dev/recipes/jet-stream-flight-map) — live 250 hPa winds with `JetStreamLayer`, plus outbound and return tailwind or headwind and the time difference from `windsAloft`
 - [How to build a window seat guide](https://flightcn.yencheng.dev/recipes/window-seat-guide) — `WindowViewGuide` marks sunrise, sunset, landmarks and aurora per window side and recommends seat A or K
 - [How to draw ETOPS diversion areas](https://flightcn.yencheng.dev/recipes/etops-diversion-map) — `EtopsLayer` draws ETOPS 60 to 330-minute circles around alternates and flags the stretches of a route beyond the limit
+- [How to compare the great circle with the detour around closed airspace](https://flightcn.yencheng.dev/recipes/airspace-avoidance-map) — `AirspaceAvoidanceLayer` draws the great circle, the detour around closed airspace such as Russia and Ukraine, and the extra distance, time and fuel
+- [How to follow a flight with a 3D chase camera](https://flightcn.yencheng.dev/recipes/flight-chase-camera) — `FlightChaseCamera` follows the aircraft on the globe from behind the tail, in orbit or looking ahead, and hands control back when you drag
 - [How to show local arrival time and jet lag tips](https://flightcn.yencheng.dev/recipes/flight-time-zones) — `FlightTimeZoneStrip` shows local departure and arrival times, time zones and the date line along the route, and jet lag tips
+- [How to show a flight's altitude profile and the terrain below](https://flightcn.yencheng.dev/recipes/flight-altitude-profile) — `FlightAltitudeProfile` draws climb, cruise and descent over the ground, linked to the aircraft on the map
 
 ## Playground
 

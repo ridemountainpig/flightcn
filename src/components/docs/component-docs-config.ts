@@ -20,9 +20,12 @@ export type ComponentDoc = {
     | "night-lights-layer"
     | "window-view-guide"
     | "etops-layer"
+    | "airspace-avoidance-layer"
     | "aircraft-trail"
     | "flight-flow"
+    | "flight-chase-camera"
     | "flight-time-zones"
+    | "flight-altitude-profile"
     | "satellite-orbit"
     | "satellite-orbits";
   name: string;
@@ -1970,6 +1973,136 @@ export const componentDocs: readonly ComponentDoc[] = [
     ],
   },
   {
+    id: "airspace-avoidance-layer",
+    name: "AirspaceAvoidanceLayer",
+    description:
+      "Compares the great circle with the shortest route around closed airspace: the ideal route as a dashed line, the detour as a solid one, the closed zones as translucent polygons, and the extra distance, flying time and fuel. Comes with sample zones for Russia, Ukraine, Belarus, North Korea and Iran, and takes your own GeoJSON. A zone that contains the origin or destination is left out, since the flight can't avoid it.",
+    snippet: `<Map projection={{ type: "globe" }} center={[62, 44]} zoom={1.55}>
+  <AirspaceAvoidanceLayer
+    from="TPE"
+    to="LHR"
+    zones={["russia", "ukraine", "belarus"]}
+  />
+</Map>`,
+    mapCenter: [62, 44],
+    mapZoom: 1.55,
+    projection: { type: "globe" },
+    props: [
+      {
+        name: "from",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Route origin",
+      },
+      {
+        name: "to",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Route destination",
+      },
+      {
+        name: "zones",
+        type: "readonly AirspaceZoneInput[]",
+        defaultValue: '["russia", "ukraine", "belarus"]',
+        description:
+          'Closed airspace: built-in ids ("russia", "ukraine", "belarus", "north-korea", "iran"), AirspaceZone objects, or GeoJSON Polygons, MultiPolygons, Features and FeatureCollections',
+      },
+      {
+        name: "marginKm",
+        type: "number",
+        defaultValue: "25",
+        description:
+          "How far each corner of the detour is moved outward from its border vertex; legs between corners only avoid crossing it",
+      },
+      {
+        name: "cruiseSpeedKnots",
+        type: "number",
+        defaultValue: "480",
+        description: "Cruise speed in still air, for the flying times",
+      },
+      {
+        name: "fuelBurnKgPerHour",
+        type: "number",
+        defaultValue: "6000",
+        description: "Fuel burn for the extra fuel and CO₂",
+      },
+      {
+        name: "showGreatCircle",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Draw the ideal great circle as a dashed line",
+      },
+      {
+        name: "showZones",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Fill the closed zones",
+      },
+      {
+        name: "showZoneLabels",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Label each closed zone with its name",
+      },
+      {
+        name: "showWaypoints",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Mark the corners the detour bends around",
+      },
+      {
+        name: "showSummary",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Show the extra distance, time and fuel on the detour",
+      },
+      {
+        name: "routeColor",
+        type: "string",
+        defaultValue: '"#0f172a"',
+        description: "Detour color",
+      },
+      {
+        name: "greatCircleColor",
+        type: "string",
+        defaultValue: '"#64748b"',
+        description: "Great-circle color",
+      },
+      {
+        name: "zoneColor",
+        type: "string",
+        defaultValue: '"#dc2626"',
+        description: "Closed-zone color",
+      },
+      {
+        name: "zoneOpacity",
+        type: "number",
+        defaultValue: "0.16",
+        description:
+          "Fill opacity of zones the great circle crosses; other zones use half",
+      },
+      {
+        name: "routeWidth",
+        type: "number",
+        defaultValue: "3",
+        description: "Detour line width in pixels",
+      },
+      {
+        name: "id",
+        type: "string",
+        defaultValue: "auto-generated",
+        description: "Unique identifier for the layer's sources and layers",
+      },
+      {
+        name: "onAnalysisChange",
+        type: "(analysis: AirspaceAvoidanceAnalysis | null) => void",
+        defaultValue: "-",
+        description:
+          "Called with both distances and times, the extra distance, time, fuel and CO₂, the zones in the way and the detour's turn points",
+      },
+    ],
+  },
+  {
     id: "flight-flow",
     name: "FlightFlow",
     description:
@@ -2266,6 +2399,339 @@ export const componentDocs: readonly ComponentDoc[] = [
             description: "Unique identifier for the date line layer",
           },
         ],
+      },
+    ],
+  },
+  {
+    id: "flight-altitude-profile",
+    name: "FlightAltitudeProfile",
+    description:
+      "A vertical profile under the map: the aircraft's altitude, the ground below from Open-Meteo or your own elevations, top of climb and top of descent. Hover or drag it to read altitude, height above the ground and the distance to the top of descent; FlightAltitudeProfileMarkers moves the map marker with it.",
+    snippet: `<FlightAltitudeProfile
+  from="KTM"
+  to="PEK"
+  progress={progress}
+  onProgressChange={setProgress}
+/>`,
+    mapCenter: [101, 29],
+    mapZoom: 2.6,
+    props: [
+      {
+        name: "from",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Departure airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "to",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Arrival airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "cruiseAltitudeFt",
+        type: "number",
+        defaultValue: "37000",
+        description:
+          "Cruise altitude in feet for the modelled climb, cruise and descent",
+      },
+      {
+        name: "altitudes",
+        type: "number[]",
+        defaultValue: "-",
+        description:
+          "Your own altitudes in feet, evenly spaced from takeoff to landing (a recorded track or flight plan); replaces the model",
+      },
+      {
+        name: "terrain",
+        type: '"open-meteo" | number[] | false',
+        defaultValue: '"open-meteo"',
+        description:
+          "Ground under the route: fetched from Open-Meteo's free elevation API, your own elevations in meters evenly spaced along the route, or hidden",
+      },
+      {
+        name: "terrainEndpoint",
+        type: "string",
+        defaultValue: "Open-Meteo",
+        description: 'Elevation endpoint used when terrain is "open-meteo"',
+      },
+      {
+        name: "durationMinutes",
+        type: "number",
+        defaultValue: "estimated from distance",
+        description: "Time in the air, for the minutes to the top of descent",
+      },
+      {
+        name: "climbNmPer1000Ft",
+        type: "number",
+        defaultValue: "3.5",
+        description: "Climb gradient in nautical miles per 1,000 ft",
+      },
+      {
+        name: "descentNmPer1000Ft",
+        type: "number",
+        defaultValue: "3",
+        description:
+          "Descent gradient in nautical miles per 1,000 ft; 3 is the 3° path",
+      },
+      {
+        name: "samples",
+        type: "number",
+        defaultValue: "160",
+        description:
+          "Points along the route for a modelled profile, at least 16",
+      },
+      {
+        name: "progress",
+        type: "number",
+        defaultValue: "-",
+        description: "Selected point from 0 (takeoff) to 1 (landing)",
+      },
+      {
+        name: "onProgressChange",
+        type: "(progress: number) => void",
+        defaultValue: "-",
+        description:
+          "Called as the pointer moves over the profile, on drag and on arrow keys; drive FlightRoute and the markers with it",
+      },
+      {
+        name: "units",
+        type: '"ft" | "m"',
+        defaultValue: '"ft"',
+        description: "Units for altitudes",
+      },
+      {
+        name: "height",
+        type: "number",
+        defaultValue: "132",
+        description: "Chart height in pixels",
+      },
+      {
+        name: "compact",
+        type: "boolean",
+        defaultValue: "false",
+        description: "One-line readout instead of the four stats, for overlays",
+      },
+      {
+        name: "className",
+        type: "string",
+        defaultValue: "-",
+        description: "Additional CSS classes for the card",
+      },
+      {
+        name: "onProfileChange",
+        type: "(profile: FlightAltitudeProfileResult) => void",
+        defaultValue: "-",
+        description:
+          "Called with the profile, and again when terrain arrives; getFlightAltitudeProfile returns the same outside React",
+      },
+    ],
+    extra: [
+      {
+        title: "FlightAltitudeProfileMarkers",
+        props: [
+          {
+            name: "from",
+            type: "AirportRef",
+            defaultValue: "-",
+            description:
+              "Departure airport: IATA code or [longitude, latitude]",
+          },
+          {
+            name: "to",
+            type: "AirportRef",
+            defaultValue: "-",
+            description: "Arrival airport: IATA code or [longitude, latitude]",
+          },
+          {
+            name: "profile",
+            type: "FlightAltitudeProfileResult | null",
+            defaultValue: "-",
+            description:
+              "The profile from onProfileChange, so the tag shows the same altitude and ground as the strip",
+          },
+          {
+            name: "progress",
+            type: "number",
+            defaultValue: "-",
+            description:
+              "Selected point from 0 to 1; shows an altitude tag there",
+          },
+          {
+            name: "cruiseAltitudeFt",
+            type: "number",
+            defaultValue: "37000",
+            description: "Cruise altitude when no profile is given",
+          },
+          {
+            name: "altitudes",
+            type: "number[]",
+            defaultValue: "-",
+            description: "Your own altitudes in feet when no profile is given",
+          },
+          {
+            name: "durationMinutes",
+            type: "number",
+            defaultValue: "estimated from distance",
+            description: "Time in the air when no profile is given",
+          },
+          {
+            name: "showTopOfClimb",
+            type: "boolean",
+            defaultValue: "true",
+            description: "Mark the top of climb (TOC) on the map",
+          },
+          {
+            name: "showTopOfDescent",
+            type: "boolean",
+            defaultValue: "true",
+            description: "Mark the top of descent (TOD) on the map",
+          },
+          {
+            name: "units",
+            type: '"ft" | "m"',
+            defaultValue: '"ft"',
+            description: "Units for the altitude tag",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "flight-chase-camera",
+    name: "FlightChaseCamera",
+    description:
+      "A camera controller for <Map> that follows an aircraft on the globe from behind the tail, in orbit, or low and looking ahead. It eases every move with the progress and heading, lets go when the user drags the map, and re-locks with one click.",
+    snippet: `<Map projection={{ type: "globe" }}>
+  <FlightTracker from="TPE" to="SFO" progress={progress} />
+  <FlightChaseCamera from="TPE" to="SFO" progress={progress} />
+</Map>`,
+    mapCenter: [121.2, 25],
+    mapZoom: 4,
+    projection: { type: "globe" },
+    props: [
+      {
+        name: "from",
+        type: "AirportRef",
+        defaultValue: "-",
+        description:
+          "Departure airport; with to and progress, the camera follows the great circle",
+      },
+      {
+        name: "to",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Arrival airport: IATA code or [longitude, latitude]",
+      },
+      {
+        name: "progress",
+        type: "number",
+        defaultValue: "0",
+        description:
+          "Flight progress from 0 to 1; pass the same value as FlightTracker or FlightRoute's animate",
+      },
+      {
+        name: "position",
+        type: "[number, number]",
+        defaultValue: "-",
+        description:
+          "Explicit aircraft position for live feeds or AircraftTrail; takes precedence over from/to/progress",
+      },
+      {
+        name: "heading",
+        type: "number",
+        defaultValue: "course from the previous position",
+        description: "Aircraft heading in degrees clockwise from north",
+      },
+      {
+        name: "mode",
+        type: '"chase" | "orbit" | "forward"',
+        defaultValue: "-",
+        description:
+          "Camera mode (controlled): behind the tail, circling, or low and looking ahead",
+      },
+      {
+        name: "defaultMode",
+        type: '"chase" | "orbit" | "forward"',
+        defaultValue: '"chase"',
+        description: "Initial mode when mode is not controlled",
+      },
+      {
+        name: "onModeChange",
+        type: "(mode: FlightChaseCameraMode) => void",
+        defaultValue: "-",
+        description: "Called when a mode button is pressed",
+      },
+      {
+        name: "locked",
+        type: "boolean",
+        defaultValue: "-",
+        description: "Whether the camera follows the aircraft (controlled)",
+      },
+      {
+        name: "defaultLocked",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Initial lock when locked is not controlled",
+      },
+      {
+        name: "onLockedChange",
+        type: "(locked: boolean) => void",
+        defaultValue: "-",
+        description:
+          "Called with false when the user drags, rotates or tilts the map, and with true on re-lock",
+      },
+      {
+        name: "zoom",
+        type: "number",
+        defaultValue: "5.4 / 5 / 6.6 by mode",
+        description:
+          "Override the shot's zoom; wheel and pinch zoom while locked adjust it",
+      },
+      {
+        name: "pitch",
+        type: "number",
+        defaultValue: "60 / 52 / 76 by mode",
+        description: "Override the shot's tilt in degrees (up to 85)",
+      },
+      {
+        name: "offset",
+        type: "number",
+        defaultValue: "0.18 / 0 / 0.26 by mode",
+        description:
+          "Where the aircraft sits, as a fraction of the map height below the centre",
+      },
+      {
+        name: "orbitSpeed",
+        type: "number",
+        defaultValue: "12",
+        description:
+          "Orbit speed in degrees per second; holds still when the user prefers reduced motion",
+      },
+      {
+        name: "smoothing",
+        type: "number",
+        defaultValue: "0.45",
+        description:
+          "Seconds the camera takes to settle on a new target; 0 snaps every frame",
+      },
+      {
+        name: "showControls",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Show the mode switch and re-lock button over the map",
+      },
+      {
+        name: "controlsPosition",
+        type: '"top-left" | "top-right" | "bottom-left" | "bottom-right"',
+        defaultValue: '"top-right"',
+        description: "Corner for the controls",
+      },
+      {
+        name: "className",
+        type: "string",
+        defaultValue: "-",
+        description: "Additional CSS classes for the controls",
       },
     ],
   },
