@@ -85,7 +85,7 @@ export default function DocsIndexPage() {
     <>
       <JsonLd id="docs-hub-jsonld" data={docsHubJsonLd} />
       <DocsHubPage
-        eyebrow="Developer Docs"
+        eyebrow="Introduction"
         title="Build your next flight map."
         description="Choose the component family you need first, then dive into the API reference, props tables, examples, and install steps that match that product line."
         cards={docsLinks}

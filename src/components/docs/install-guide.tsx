@@ -1,7 +1,7 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
-import { AppFooter } from "@/components/app-footer";
-import { AppHeader } from "@/components/app-header";
+import { DocsLayout, DocsPageHeader } from "./docs-layout";
 import { InstallSnippet } from "./install-snippet";
 import {
   installItemByProduct,
@@ -23,71 +23,82 @@ export function InstallGuide({ product }: { product: ProductKey }) {
   const installItem = installItemByProduct[product];
 
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="bg-background min-h-screen text-slate-950"
-    >
-      <div className="site-shell">
-        <AppHeader />
+    <DocsLayout>
+      <DocsPageHeader
+        crumb={`Install ${product}`}
+        title={copy.step1Title}
+        description={copy.step1Description}
+      >
+        <div className="mt-6">
+          <ProductSwitcherLinks value={product} hrefs={INSTALL_HREFS} />
+        </div>
+      </DocsPageHeader>
 
-        <section
-          id="page-content"
-          tabIndex={-1}
-          className="mx-auto mt-10 max-w-4xl border-b border-slate-200 pb-8 sm:pb-10"
-        >
-          <div className="mb-4">
-            <ProductSwitcherLinks value={product} hrefs={INSTALL_HREFS} />
-          </div>
-          <p className="section-kicker">Step 1</p>
-          <h1 className="mt-4 text-4xl font-medium tracking-[-0.05em] text-slate-950 sm:text-5xl">
-            {copy.step1Title}
-          </h1>
-          <p className="mt-3 text-sm leading-7 text-slate-600">
-            {copy.step1Description}
-          </p>
+      <ol className="mt-10 max-w-3xl">
+        <InstallStep number={1} title="Add the components">
           <InstallSnippet item={installItem} />
-        </section>
-
-        <section className="mx-auto mt-6 max-w-4xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
-          <p className="section-kicker">Step 2</p>
-          <h2 className="mt-2 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
-            Import components
-          </h2>
-          <div className="scrollbar-none code-surface mt-4 max-w-full overflow-x-auto rounded-lg bg-slate-950 px-4 py-3 text-xs leading-6 text-slate-100">
+        </InstallStep>
+        <InstallStep number={2} title="Import them">
+          <div className="scrollbar-none code-surface max-w-full overflow-x-auto rounded-xl bg-slate-950 px-4 py-3 text-xs leading-6 text-slate-100">
             <ShikiCodeBlock code={copy.step2ImportCode} />
           </div>
-        </section>
-
-        <section className="mx-auto mt-6 max-w-4xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
-          <p className="section-kicker">Step 3</p>
-          <h2 className="mt-2 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
-            {copy.step3Title}
-          </h2>
-          <div className="scrollbar-none code-surface mt-4 max-w-full overflow-x-auto rounded-lg bg-slate-950 px-4 py-3 text-xs leading-6 text-slate-100">
+        </InstallStep>
+        <InstallStep number={3} title={copy.step3Title} last>
+          <div className="scrollbar-none code-surface max-w-full overflow-x-auto rounded-xl bg-slate-950 px-4 py-3 text-xs leading-6 text-slate-100">
             <ShikiCodeBlock code={copy.step3RenderCode} />
           </div>
-
-          <div className="mt-5 text-sm text-slate-600">
-            Full component API can be found on the
+          <p className="mt-5 text-sm leading-6 text-slate-600">
+            The full API is in the
             <Link
               href={copy.docsHref}
-              className="ml-1 font-semibold text-orange-700 hover:text-orange-800"
+              className="ml-1 font-medium text-orange-700 hover:text-orange-800"
             >
               {copy.docsLabel}
             </Link>
             . {copy.crossLinkPrefix}
             <Link
               href={copy.crossLinkHref}
-              className="ml-1 font-semibold text-orange-700 hover:text-orange-800"
+              className="ml-1 font-medium text-orange-700 hover:text-orange-800"
             >
               {copy.crossLinkLabel}
             </Link>
             .
-          </div>
-        </section>
-        <AppFooter />
+          </p>
+        </InstallStep>
+      </ol>
+    </DocsLayout>
+  );
+}
+
+/** One numbered step on a rail, like a flight plan's waypoints. */
+function InstallStep({
+  number,
+  title,
+  last,
+  children,
+}: {
+  number: number;
+  title: string;
+  last?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-5 pb-10">
+      {last ? null : (
+        <span
+          aria-hidden="true"
+          className="absolute top-9 bottom-1 left-4 w-px -translate-x-1/2 bg-slate-200"
+        />
+      )}
+      <span className="flex size-8 items-center justify-center rounded-full border border-slate-200 bg-white font-mono text-xs font-medium text-slate-950">
+        {number}
+      </span>
+      <div className="min-w-0 pt-1">
+        <h2 className="text-lg font-medium tracking-[-0.02em] text-slate-950">
+          {title}
+        </h2>
+        <div className="mt-4">{children}</div>
       </div>
-    </main>
+    </li>
   );
 }

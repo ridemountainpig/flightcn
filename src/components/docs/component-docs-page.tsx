@@ -1,14 +1,12 @@
 import Link from "next/link";
-import { DocsNavigation } from "./docs-navigation";
 
-import { AppFooter } from "@/components/app-footer";
-import { AppHeader } from "@/components/app-header";
 import {
   ProductSwitcherLinks,
   type ProductKey,
 } from "@/components/product-switcher";
 
 import { ComponentDocSection } from "./component-doc-section";
+import { DocsLayout, DocsPageHeader } from "./docs-layout";
 import {
   componentDocs,
   satelliteComponentDocs,
@@ -65,64 +63,43 @@ export function ComponentDocsPage({ product }: { product: ProductKey }) {
   const copy = DOCS_COPY[product];
 
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="bg-background min-h-screen text-slate-950"
-    >
-      <div className="site-shell">
-        <AppHeader />
-
-        <section
-          id="page-content"
-          tabIndex={-1}
-          className="mt-10 border-b border-slate-200 pb-8 sm:pb-10"
-        >
-          <p className="section-kicker">{copy.eyebrow}</p>
-          <h1 className="mt-4 text-4xl font-medium tracking-[-0.05em] text-slate-950 sm:text-5xl">
-            {copy.title}
-          </h1>
-          <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">
-            {copy.description}
-          </p>
-          <div className="mt-5">
-            <ProductSwitcherLinks value={product} hrefs={DOCS_HREFS} />
-          </div>
-        </section>
-
-        <div className="mt-8 grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
-          <aside className="h-fit min-w-0 border-b border-slate-200 pb-4 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:border-0 lg:pr-3">
-            <p className="section-kicker px-2 pb-2">{copy.sidebarLabel}</p>
-            <DocsNavigation
-              items={components.map(({ id, name }) => ({ id, name }))}
-            />
-            <div className="mt-4 border-t border-slate-200 px-2 pt-4 text-xs text-slate-500">
-              Need setup help? See the
+    <DocsLayout>
+      <DocsPageHeader
+        crumb={product === "satellite" ? "Satellite" : "Flight"}
+        title={copy.title}
+        description={
+          <>
+            <p>{copy.description}</p>
+            <p className="mt-3 text-sm text-slate-500">
+              New here? Start with the{" "}
               <Link
                 href={copy.installHref}
-                className="ml-1 font-semibold text-slate-800 transition-colors hover:text-slate-600"
+                className="font-medium text-orange-700 hover:text-orange-800"
               >
                 {copy.installLabel}
               </Link>
-              . {copy.crossLinkPrefix}
+              . {copy.crossLinkPrefix}{" "}
               <Link
                 href={copy.crossLinkHref}
-                className="ml-1 font-semibold text-slate-800 transition-colors hover:text-slate-600"
+                className="font-medium text-orange-700 hover:text-orange-800"
               >
                 {copy.crossLinkLabel}
               </Link>
               .
-            </div>
-          </aside>
-
-          <div className="min-w-0 space-y-8">
-            {components.map((component) => (
-              <ComponentDocSection key={component.id} component={component} />
-            ))}
-          </div>
+            </p>
+          </>
+        }
+      >
+        <div className="mt-6">
+          <ProductSwitcherLinks value={product} hrefs={DOCS_HREFS} />
         </div>
-        <AppFooter />
+      </DocsPageHeader>
+
+      <div className="mt-8 space-y-8">
+        {components.map((component) => (
+          <ComponentDocSection key={component.id} component={component} />
+        ))}
       </div>
-    </main>
+    </DocsLayout>
   );
 }
