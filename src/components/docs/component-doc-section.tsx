@@ -859,8 +859,16 @@ function SatelliteOrbitsDocSection({ component }: { component: ComponentDoc }) {
 }
 
 function FlightTrackerDocSection({ component }: { component: ComponentDoc }) {
-  const [tracker, setTracker] = useState<FlightTrackerPlayground>(
+  const [rawTracker, setTracker] = useState<FlightTrackerPlayground>(
     DEFAULT_FLIGHT_TRACKER,
+  );
+  // Until someone picks a colour, ink the flown segment for the site theme
+  // so it stays visible on the dark basemap.
+  const [customCompleted, setCustomCompleted] = useState<string | null>(null);
+  const themeColor = useThemeAwareRouteColor();
+  const tracker = useMemo(
+    () => ({ ...rawTracker, completedColor: customCompleted ?? themeColor }),
+    [rawTracker, customCompleted, themeColor],
   );
   const previewArgs = useMemo<ComponentPreviewArgs>(
     () => ({ id: "flight-tracker", tracker }),
@@ -882,8 +890,7 @@ function FlightTrackerDocSection({ component }: { component: ComponentDoc }) {
       completedColor: {
         kind: "color",
         value: tracker.completedColor,
-        onChange: (value) =>
-          setTracker((prev) => ({ ...prev, completedColor: value })),
+        onChange: (value) => setCustomCompleted(value),
       },
       remainingColor: {
         kind: "color",
