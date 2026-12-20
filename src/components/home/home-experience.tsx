@@ -12,8 +12,8 @@ export function HomeExperience() {
 
   return (
     <>
-      <HeroSection product={product} onProductChange={setProduct} />
-      <ShowcaseSection product={product} />
+      <HeroSection />
+      <ShowcaseSection product={product} onProductChange={setProduct} />
       {product === "flight" ? <AirportSearchSection /> : null}
     </>
   );

@@ -17,15 +17,11 @@ type HubCard = {
 };
 
 export function DocsHubPage({
-  headerTitle,
-  headerSubtitle,
   eyebrow,
   title,
   description,
   cards,
 }: {
-  headerTitle: string;
-  headerSubtitle: string;
   eyebrow: string;
   title: string;
   description: string;
@@ -38,7 +34,7 @@ export function DocsHubPage({
       className="min-h-screen bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell flex min-h-screen flex-col">
-        <AppHeader title={headerTitle} subtitle={headerSubtitle} />
+        <AppHeader />
 
         <section
           id="page-content"

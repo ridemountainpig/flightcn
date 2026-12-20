@@ -25,10 +25,7 @@ export default function ErrorPage({
       className="min-h-screen bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader
-          title="Something went wrong"
-          subtitle="Flight visualization components"
-        />
+        <AppHeader />
       </div>
       <section
         id="page-content"

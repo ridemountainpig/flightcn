@@ -93,7 +93,7 @@ export function PassportPage({
       className="min-h-screen bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader title="Passport" subtitle="Your flight history, mapped" />
+        <AppHeader />
         {shared ? (
           <SharedPassportView shared={shared} />
         ) : (

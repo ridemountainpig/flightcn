@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write .",
-    "registry:build": "npx shadcn build -o ./public/r"
+    "registry:build": "npx shadcn build -o ./public/r",
+    "og:build": "node scripts/render-og.mjs"
   },
   "dependencies": {
     "@next/third-parties": "^16.2.2",
@@ -42,6 +43,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
+    "playwright": "1.63.0",
     "prettier": "^3.8.1",
     "prettier-plugin-tailwindcss": "^0.7.2",
     "shadcn": "^3.8.5",

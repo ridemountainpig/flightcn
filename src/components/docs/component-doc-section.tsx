@@ -385,7 +385,7 @@ function DocSectionShell({
       className="min-w-0 scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
     >
       <p className="section-kicker">Component</p>
-      <h2 className="mt-3 font-mono text-xl font-medium tracking-tight text-slate-950 sm:text-2xl">
+      <h2 className="mt-3 text-xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-2xl">
         {component.name}
       </h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">

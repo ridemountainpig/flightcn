@@ -25,14 +25,10 @@ type DocsCopy = {
   crossLinkHref: string;
   crossLinkLabel: string;
   crossLinkPrefix: string;
-  headerTitle: string;
-  headerSubtitle: string;
 };
 
 const DOCS_COPY: Record<ProductKey, DocsCopy> = {
   flight: {
-    headerTitle: "Flight Documentation",
-    headerSubtitle: "API reference and live component previews",
     eyebrow: "Developer Docs",
     title: "Flight components.",
     description:
@@ -45,8 +41,6 @@ const DOCS_COPY: Record<ProductKey, DocsCopy> = {
     crossLinkPrefix: "Looking for orbital overlays instead? See the",
   },
   satellite: {
-    headerTitle: "Satellite Documentation",
-    headerSubtitle: "API reference and live orbital playground",
     eyebrow: "Developer Docs",
     title: "Satellite components.",
     description:
@@ -77,7 +71,7 @@ export function ComponentDocsPage({ product }: { product: ProductKey }) {
       className="min-h-screen bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader title={copy.headerTitle} subtitle={copy.headerSubtitle} />
+        <AppHeader />
 
         <section
           id="page-content"

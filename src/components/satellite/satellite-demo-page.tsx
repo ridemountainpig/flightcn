@@ -124,10 +124,7 @@ export function SatelliteDemoPage() {
     return (
       <main id="main-content" tabIndex={-1} className="min-h-dvh bg-[#fafaf8]">
         <div className="site-shell flex flex-col gap-4">
-          <AppHeader
-            title="Satellite playground"
-            subtitle="Shared satellite visualization"
-          />
+          <AppHeader />
           <div
             id="page-content"
             tabIndex={-1}
@@ -181,10 +178,7 @@ export function SatelliteDemoPage() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-[#fafaf8]">
       <div className="site-shell flex flex-col gap-4">
-        <AppHeader
-          title="Satellite playground"
-          subtitle="Explore orbital visualizations"
-        />
+        <AppHeader />
         <div
           id="page-content"
           tabIndex={-1}

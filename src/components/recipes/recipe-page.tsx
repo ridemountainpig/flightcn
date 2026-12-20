@@ -45,7 +45,7 @@ export function RecipePage({ recipe }: { recipe: RecipeConfig }) {
       className="min-h-screen bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader title="Recipes" subtitle="Step-by-step flight features" />
+        <AppHeader />
 
         <section id="page-content" tabIndex={-1} className="pt-10 sm:pt-14">
           <Link
@@ -130,7 +130,7 @@ export function RecipePage({ recipe }: { recipe: RecipeConfig }) {
               <p className="font-mono text-[11px] font-medium tracking-[0.15em] text-orange-700">
                 {String(index + 1).padStart(2, "0")}
               </p>
-              <h2 className="mt-2 font-mono text-lg font-medium tracking-tight text-slate-950 sm:text-xl">
+              <h2 className="mt-2 text-lg font-semibold tracking-[-0.03em] text-slate-950 sm:text-xl">
                 {step.title}
               </h2>
               {step.body.split("\n\n").map((paragraph) => (
@@ -154,7 +154,7 @@ export function RecipePage({ recipe }: { recipe: RecipeConfig }) {
             className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
           >
             <p className="section-kicker">Full recipe</p>
-            <h2 className="mt-3 font-mono text-lg font-medium tracking-tight text-slate-950 sm:text-xl">
+            <h2 className="mt-3 text-lg font-semibold tracking-[-0.03em] text-slate-950 sm:text-xl">
               Copy the complete component
             </h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">

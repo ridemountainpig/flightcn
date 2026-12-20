@@ -72,7 +72,7 @@ export async function generateMetadata(
         "travel stats map",
       ],
       ogImage: {
-        url: "/passport/opengraph-image",
+        url: "/og/passport.png",
         alt: "flightcn flight passport — map every flight you've taken",
       },
     });

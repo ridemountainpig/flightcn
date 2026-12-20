@@ -140,7 +140,7 @@ export function AirportSearchSection() {
           )}
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] xl:h-full">
+        <div className="overflow-hidden rounded-xl border border-white/8 bg-slate-100 xl:h-full">
           <Map
             className="h-72 w-full sm:h-80 xl:h-full"
             viewport={{
@@ -150,6 +150,7 @@ export function AirportSearchSection() {
               zoom: mapZoom,
             }}
             onViewportChange={() => {}}
+            theme="dark"
             styles={mapStyles}
             projection={{ type: "globe" }}
           >
@@ -163,7 +164,7 @@ export function AirportSearchSection() {
                   showLabel={isActive}
                   markerContent={
                     <div
-                      className={`rounded-full border-2 border-white shadow-lg ${
+                      className={`rounded-full border-2 border-[#05070b] shadow-lg ${
                         isActive
                           ? "h-4 w-4 bg-orange-600"
                           : "h-3 w-3 bg-slate-500"

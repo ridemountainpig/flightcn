@@ -28,7 +28,10 @@ import {
   type ExampleConfig,
   type ExampleId,
 } from "@/components/home/home-config";
-import type { ProductKey } from "@/components/product-switcher";
+import {
+  ProductSwitcher,
+  type ProductKey,
+} from "@/components/product-switcher";
 import { useResponsiveZoom } from "@/lib/map-responsive-zoom";
 
 const CUSTOM_SATELLITE_SVG_PATHS = {
@@ -294,8 +297,8 @@ function ExampleDetailsCard({
       <p className="mt-2 text-sm leading-6 text-slate-600">
         {selectedExample.description}
       </p>
-      <div className="mt-4 overflow-hidden rounded-xl bg-slate-950 text-slate-100">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 font-mono text-[10px] text-slate-300">
+      <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#05070b] text-[#dce0e7]">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 font-mono text-[10px] text-[#8a93a3]">
           <span>EXAMPLE · TSX</span>
           <CopyButton
             key={selectedExample.code}
@@ -333,7 +336,7 @@ function ExamplePreview({
   ].includes(selectedExample.id);
 
   return (
-    <div className="relative order-1 h-72 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-120 xl:order-1 xl:h-152">
+    <div className="relative order-1 h-72 min-w-0 overflow-hidden rounded-xl border border-white/8 bg-slate-100 sm:h-96 lg:h-120 xl:order-1 xl:h-152">
       <Map
         className="h-full w-full"
         viewport={{
@@ -341,6 +344,7 @@ function ExamplePreview({
           zoom,
         }}
         onViewportChange={() => {}}
+        theme="dark"
         styles={mapStyles}
         projection={selectedExample.projection}
       >
@@ -363,7 +367,7 @@ function ExamplePreview({
         </button>
       ) : null}
       {selectedExample.id === "route-hover" && (
-        <div className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[min(11.5rem,calc(100%-1rem))] rounded-2xl border border-black/10 bg-white/95 px-2.5 py-2 shadow-[0_8px_22px_rgba(15,23,42,0.1)] backdrop-blur sm:bottom-4 sm:left-4 sm:max-w-64 sm:rounded-3xl sm:px-5 sm:py-4 sm:shadow-[0_12px_30px_rgba(15,23,42,0.12)]">
+        <div className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[min(11.5rem,calc(100%-1rem))] rounded-2xl border border-white/10 bg-white/95 px-2.5 py-2 shadow-[0_8px_22px_rgba(15,23,42,0.1)] backdrop-blur sm:bottom-4 sm:left-4 sm:max-w-64 sm:rounded-3xl sm:px-5 sm:py-4 sm:shadow-[0_12px_30px_rgba(15,23,42,0.12)]">
           <p className="text-[11px] leading-snug font-semibold text-slate-950 sm:text-xs sm:leading-[1.6]">
             Taipei (TPE) ↔ Tokyo (HND)
           </p>
@@ -493,7 +497,13 @@ function ExampleSelector({
   );
 }
 
-export function ShowcaseSection({ product }: { product: ProductKey }) {
+export function ShowcaseSection({
+  product,
+  onProductChange,
+}: {
+  product: ProductKey;
+  onProductChange: (next: ProductKey) => void;
+}) {
   const examples = useMemo(() => examplesByProduct[product], [product]);
   const [selectedProduct, setSelectedProduct] = useState(product);
   const [selectedExampleId, setSelectedExampleId] = useState<ExampleId>(
@@ -518,12 +528,15 @@ export function ShowcaseSection({ product }: { product: ProductKey }) {
       id="showcase"
       className="mt-4 scroll-mt-6 border-t border-slate-200 pt-12 sm:pt-16"
     >
-      <div className="mb-8">
-        <p className="section-kicker">{copy.eyebrow}</p>
-        <h2 className="section-title mt-4">{copy.title}</h2>
-        <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">
-          {copy.description}
-        </p>
+      <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="section-kicker">{copy.eyebrow}</p>
+          <h2 className="section-title mt-4">{copy.title}</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">
+            {copy.description}
+          </p>
+        </div>
+        <ProductSwitcher value={product} onChange={onProductChange} />
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/60 p-2 sm:p-3">

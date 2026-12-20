@@ -2,92 +2,89 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowUpRight, ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+
+import { blocksConfig } from "@/components/blocks/blocks-config";
+import { recipesConfig } from "@/components/recipes/recipes-config";
 import { InstallCommandCopy } from "./install-command-copy";
-import { SatelliteCommandCopy } from "./satellite-command-copy";
-import { heroCopy, installItemByProduct } from "./home-config";
-import {
-  ProductSwitcher,
-  type ProductKey,
-} from "@/components/product-switcher";
+import { allAirports, flightInstallItem } from "./home-config";
 
-const HeroRouteDemo = dynamic(
-  () => import("./hero-route-demo").then((m) => m.HeroRouteDemo),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-[510px] animate-pulse rounded-2xl bg-slate-100" />
-    ),
-  },
+const HeroGlobe = dynamic(
+  () => import("./hero-globe").then((m) => m.HeroGlobe),
+  { ssr: false, loading: () => null },
 );
 
-const HeroSatelliteDemo = dynamic(
-  () => import("./hero-satellite-demo").then((m) => m.HeroSatelliteDemo),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-[510px] animate-pulse rounded-2xl bg-slate-100" />
-    ),
-  },
-);
+const stats = [
+  { value: blocksConfig.length, label: "Blocks" },
+  { value: recipesConfig.length, label: "Recipes" },
+  { value: allAirports.length.toLocaleString("en-US"), label: "Airports" },
+];
 
-export function HeroSection({
-  product,
-  onProductChange,
-}: {
-  product: ProductKey;
-  onProductChange: (next: ProductKey) => void;
-}) {
-  const copy = heroCopy[product];
-  const CommandCopy =
-    product === "flight" ? InstallCommandCopy : SatelliteCommandCopy;
+export function HeroSection() {
   return (
     <section
       id="page-content"
       tabIndex={-1}
-      className="grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16 lg:py-20"
+      className="relative -mx-5 flex flex-col sm:-mx-8 lg:min-h-[max(680px,calc(100svh-81px))] lg:justify-center"
     >
-      <div className="hero-entry min-w-0">
-        <p className="section-kicker mb-7">Open source · Built for React</p>
-        <ProductSwitcher value={product} onChange={onProductChange} />
-        <h1 className="mt-7 max-w-xl text-[44px] leading-[1.02] font-medium tracking-[-0.06em] text-slate-950 sm:text-[60px] xl:text-[76px]">
-          {copy.title}
+      {/* The globe: under the copy on large screens, above it on small ones. */}
+      <div
+        aria-hidden="true"
+        className="relative order-first h-[340px] overflow-hidden sm:h-[460px] lg:absolute lg:inset-y-0 lg:right-0 lg:left-[22%] lg:h-auto max-lg:[&_.maplibregl-ctrl-bottom-right]:top-1 max-lg:[&_.maplibregl-ctrl-bottom-right]:bottom-auto"
+      >
+        <HeroGlobe />
+        <div className="night-hero-shade pointer-events-none absolute inset-0" />
+      </div>
+
+      <div className="hero-entry relative z-10 -mt-24 px-5 sm:-mt-28 sm:px-8 lg:mt-0 lg:max-w-[640px] lg:py-12">
+        <Link
+          href="/recipes/night-lights-flight-map"
+          className="pressable inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-3 pl-1 text-[13px] text-slate-700 hover:border-white/20 hover:text-slate-950"
+        >
+          <span className="rounded-full bg-orange-600 px-2 py-0.5 text-[11px] font-semibold text-[#1a1204]">
+            New
+          </span>
+          City lights from NASA Black Marble
+          <ArrowRight size={13} aria-hidden="true" />
+        </Link>
+        <h1 className="mt-7 text-[46px] leading-[0.98] font-semibold tracking-[-0.05em] text-slate-950 sm:text-[64px] xl:text-[80px]">
+          Every flight,
+          <br />
+          <span className="night-headline-accent">beautifully mapped.</span>
         </h1>
-        <p className="mt-5 max-w-md text-base leading-7 text-slate-500">
-          {product === "flight"
-            ? "Bring your flight data to life. Routes, tracking and networks, starting with two airport codes."
-            : copy.subtitle}
+        <p className="mt-6 max-w-[30rem] text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
+          Routes, live tracking, jet streams and 3D chase cameras. Copy-paste
+          React components for MapLibre, starting from two airport codes.
         </p>
-        <div className="mt-7 flex items-center gap-6 text-sm font-medium">
+        <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium">
           <Link
-            href={
-              product === "flight"
-                ? "/docs/install/flight"
-                : "/docs/install/satellite"
-            }
+            href="/docs/install/flight"
             className="pressable inline-flex items-center gap-3 rounded-xl bg-slate-950 px-5 py-3.5 text-white hover:bg-slate-800"
           >
-            Start building <ArrowRight size={16} />
+            Get started <ArrowRight size={16} aria-hidden="true" />
           </Link>
           <a
             href="#showcase"
-            className="inline-flex items-center gap-1 text-slate-600 hover:text-orange-700"
+            className="inline-flex items-center gap-1 text-slate-700 hover:text-orange-700"
           >
-            Examples <ArrowUpRight size={15} className="link-arrow" />
+            Live examples{" "}
+            <ArrowUpRight size={15} className="link-arrow" aria-hidden="true" />
           </a>
         </div>
-        <CommandCopy
-          item={installItemByProduct[product]}
-          className="mt-7 w-full max-w-lg"
+        <InstallCommandCopy
+          item={flightInstallItem}
+          className="mt-7 w-full max-w-lg border-white/10 bg-white/[0.03] backdrop-blur"
         />
-        <p className="mt-3 text-xs text-slate-500">
-          Built with MapLibre & mapcn. Copy the components. Make them yours.
-        </p>
-      </div>
-      <div className="hero-entry min-w-0">
-        <div key={product} className="demo-swap">
-          {product === "flight" ? <HeroRouteDemo /> : <HeroSatelliteDemo />}
-        </div>
+        <dl className="mt-9 flex gap-10">
+          {stats.map((stat) => (
+            <div key={stat.label} className="flex flex-col-reverse gap-1">
+              <dt className="text-xs text-slate-500">{stat.label}</dt>
+              <dd className="text-2xl font-medium tracking-[-0.03em] text-slate-950 tabular-nums">
+                {stat.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );

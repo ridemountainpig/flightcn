@@ -646,3 +646,147 @@ html[data-input="keyboard"] .nav-popover {
 .pressable:active {
   transition-duration: 100ms;
 }
+
+/*
+ * Night: the marketing surfaces (home, and any page that opts in with
+ * `theme-night`) run on a deep night-sky ground with sodium-lamp amber,
+ * the colours of the NightLightsLayer itself. The scope re-points the
+ * palette the components already use, so `bg-white`, `text-slate-950` and
+ * `bg-orange-50` read correctly without a second set of classes.
+ */
+.theme-night {
+  color-scheme: dark;
+  --color-white: #0d1119;
+  --color-slate-50: #0b0e15;
+  --color-slate-100: #11151e;
+  --color-slate-200: #1d232e;
+  --color-slate-300: #2b3341;
+  --color-slate-400: #5f6878;
+  --color-slate-500: #8a93a3;
+  --color-slate-600: #a7afbd;
+  --color-slate-700: #c4cad5;
+  --color-slate-800: #dce0e7;
+  --color-slate-900: #eceff4;
+  --color-slate-950: #f4f6fa;
+  --color-orange-50: #1d1509;
+  --color-orange-100: #2a1e0b;
+  --color-orange-200: #4a3411;
+  --color-orange-300: #7d5719;
+  --color-orange-400: #d1902f;
+  --color-orange-500: #ffa83d;
+  --color-orange-600: #ffb547;
+  --color-orange-700: #ffc46b;
+  --color-orange-800: #ffd596;
+  --color-orange-900: #ffe5bf;
+  --color-orange-950: #fff4e2;
+  --background: #05070b;
+  --foreground: #e8ecf3;
+  --ring: #ffb547;
+  --border: rgb(255 255 255 / 0.09);
+  background: #05070b;
+  color: #e8ecf3;
+}
+.theme-night ::selection {
+  background: #4a3411;
+  color: #fff4e2;
+}
+.theme-night :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: #ffb547;
+}
+.theme-night .section-kicker,
+.theme-night .footer-heading {
+  color: #8a93a3;
+}
+.theme-night .section-kicker::before,
+.theme-night .footer-ruler::before {
+  background: #ffb547;
+}
+.theme-night .footer-ruler {
+  border-top-color: rgb(255 255 255 / 0.09);
+  background-image: repeating-linear-gradient(
+    to right,
+    rgb(255 255 255 / 0.12) 0 1px,
+    transparent 1px 10px
+  );
+}
+.theme-night .footer-ruler::after {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgb(255 255 255 / 0.22) 0 1px,
+    transparent 1px 60px
+  );
+}
+.theme-night .footer-coords {
+  color: #5f6878;
+}
+.theme-night .app-nav-link[aria-current="page"] {
+  color: #ffc46b;
+}
+.theme-night .app-nav-link[aria-current="page"]::after {
+  background: #ffb547;
+}
+.theme-night .nav-menu-item[data-highlighted] {
+  background: #1d232e;
+}
+.theme-night .nav-menu-item[aria-current="page"] {
+  background: #2a1e0b;
+  color: #ffc46b;
+}
+.theme-night .copy-button[data-copied="true"] {
+  color: #7fd49a;
+}
+.theme-night .hub-card::after {
+  box-shadow: inset 0 0 0 1px #ffb547;
+}
+@media (hover: hover) and (pointer: fine) {
+  .theme-night .app-nav-link:hover {
+    background: #1d232e;
+    color: #f4f6fa;
+  }
+  .theme-night .app-nav-link[aria-current="page"]:hover {
+    background: #2a1e0b;
+    color: #ffc46b;
+  }
+}
+
+/* The amber headline: one warm gradient, like lit cities at dusk. */
+.night-headline-accent {
+  background: linear-gradient(90deg, #ffd89a, #ff9f3a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Fades the globe into the ground under the copy and the page below. */
+.night-hero-shade {
+  background:
+    linear-gradient(
+      90deg,
+      #05070b 0%,
+      rgb(5 7 11 / 0.9) 32%,
+      rgb(5 7 11 / 0.2) 62%,
+      rgb(5 7 11 / 0) 80%
+    ),
+    linear-gradient(0deg, #05070b 0%, rgb(5 7 11 / 0) 24%);
+}
+@media (max-width: 1023px) {
+  .night-hero-shade {
+    background: linear-gradient(
+      0deg,
+      #05070b 8%,
+      rgb(5 7 11 / 0.55) 46%,
+      rgb(5 7 11 / 0.1) 100%
+    );
+  }
+}
+
+/* Map credits on the night pages: a dark pill instead of MapLibre's white one. */
+.theme-night .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgb(13 17 25 / 0.82);
+  color: #8a93a3;
+}
+.theme-night .maplibregl-ctrl-attrib a {
+  color: #c4cad5;
+}
+.theme-night .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}

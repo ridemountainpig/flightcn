@@ -16,7 +16,7 @@ export function RecipesPage() {
       className="min-h-screen bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader title="Recipes" subtitle="Step-by-step flight features" />
+        <AppHeader />
 
         <section id="page-content" tabIndex={-1} className="pt-10 sm:pt-14">
           <p className="section-kicker">Recipes</p>
@@ -61,7 +61,7 @@ export function RecipesPage() {
                     <p className="section-kicker">
                       Recipe {String(index + 1).padStart(2, "0")}
                     </p>
-                    <h2 className="mt-3 font-mono text-xl font-medium tracking-tight text-slate-950 sm:text-2xl">
+                    <h2 className="mt-3 text-xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-2xl">
                       <Link
                         href={`/recipes/${recipe.slug}`}
                         className="transition-colors hover:text-orange-700"

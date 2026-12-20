@@ -29,7 +29,7 @@ export function InstallGuide({ product }: { product: ProductKey }) {
       className="min-h-screen bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader title={copy.heroTitle} subtitle={copy.heroSubtitle} />
+        <AppHeader />
 
         <section
           id="page-content"

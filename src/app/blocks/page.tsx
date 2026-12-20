@@ -21,7 +21,7 @@ export const metadata: Metadata = buildPageMetadata({
     "maplibre ui blocks",
   ],
   ogImage: {
-    url: "/blocks/opengraph-image",
+    url: "/og/blocks.png",
     alt: "flightcn blocks — prebuilt flight map blocks for React",
   },
 });

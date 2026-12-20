@@ -61,7 +61,7 @@ export function BlockCard({ block }: { block: BlockConfig }) {
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <p className="section-kicker">{block.category} block</p>
-          <h2 className="mt-3 font-mono text-xl font-medium tracking-tight text-slate-950 sm:text-2xl">
+          <h2 className="mt-3 text-xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-2xl">
             {block.title}
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">

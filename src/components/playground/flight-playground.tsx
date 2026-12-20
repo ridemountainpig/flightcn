@@ -511,10 +511,7 @@ export function FlightPlaygroundPage() {
     return (
       <main id="main-content" tabIndex={-1} className="min-h-dvh bg-[#fafaf8]">
         <div className="site-shell flex flex-col gap-4">
-          <AppHeader
-            title="Playground"
-            subtitle="Shared flight visualization"
-          />
+          <AppHeader />
           <div
             id="page-content"
             tabIndex={-1}
@@ -568,10 +565,7 @@ export function FlightPlaygroundPage() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-dvh bg-[#fafaf8]">
       <div className="site-shell flex flex-col gap-4">
-        <AppHeader
-          title="Playground"
-          subtitle="Compose flight visualizations"
-        />
+        <AppHeader />
         <div
           id="page-content"
           tabIndex={-1}

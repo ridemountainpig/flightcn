@@ -25,7 +25,7 @@ export function BlocksPage() {
       className="min-h-screen bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader title="Blocks" subtitle="Prebuilt map blocks for React" />
+        <AppHeader />
         <section id="page-content" tabIndex={-1} className="pt-10 sm:pt-14">
           <p className="section-kicker">Blocks</p>
           <h1 className="section-title mt-4">

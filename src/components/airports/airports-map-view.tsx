@@ -38,7 +38,7 @@ export function AirportsMapView() {
       className="min-h-dvh bg-[#fafaf8] text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader title="Airports" subtitle="Explore the airport directory" />
+        <AppHeader />
         <section
           id="page-content"
           tabIndex={-1}
