@@ -452,7 +452,7 @@ function ExampleSelector({
     <div className="flex min-w-0 flex-col gap-3 px-1 pb-1 sm:flex-row sm:items-center sm:gap-4">
       {groups.length > 1 ? (
         <div
-          role="tablist"
+          role="group"
           aria-label="Example categories"
           className="flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-slate-200/60 p-1"
         >
@@ -462,8 +462,7 @@ function ExampleSelector({
               <button
                 key={group.name}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
+                aria-pressed={isActive}
                 onClick={() => onSelect(group.items[0].id)}
                 className={`pressable rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap ${
                   isActive

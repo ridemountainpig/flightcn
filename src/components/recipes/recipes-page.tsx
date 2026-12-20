@@ -9,6 +9,13 @@ import { DocsMapMountWhenVisible } from "@/components/docs/docs-map-mount-when-v
 import { recipesConfig } from "@/components/recipes/recipes-config";
 import { cn } from "@/lib/utils";
 
+const restIndexes = recipesConfig.map((_, index) => index).slice(1);
+const splitAt = Math.ceil(restIndexes.length / 2);
+const recipeColumns = [
+  restIndexes.slice(0, splitAt),
+  restIndexes.slice(splitAt),
+].filter((column) => column.length > 0);
+
 export function RecipesPage() {
   return (
     <main
@@ -50,20 +57,17 @@ export function RecipesPage() {
 
         <div className="mt-10 flex flex-col gap-4 sm:mt-14">
           {renderRecipeCard(0)}
-          {/* Two balanced columns on desktop so cards keep their own height
-              instead of stretching to the taller demo beside them. On mobile
-              the column wrappers dissolve and `order` restores 02, 03, 04… */}
+          {/* Two columns on desktop so each card keeps its own height instead
+              of stretching to the taller demo beside it. Each column holds a
+              contiguous run of recipes, so DOM, tab and reading order all
+              follow the numbers, and on mobile the columns simply stack. */}
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            {[1, 0].map((parity) => (
+            {recipeColumns.map((column) => (
               <div
-                key={parity}
-                className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4"
+                key={column[0]}
+                className="flex min-w-0 flex-col gap-4 lg:flex-1"
               >
-                {recipesConfig.map((_, index) =>
-                  index > 0 && index % 2 === parity
-                    ? renderRecipeCard(index)
-                    : null,
-                )}
+                {column.map((index) => renderRecipeCard(index))}
               </div>
             ))}
           </div>
@@ -82,7 +86,6 @@ function renderRecipeCard(index: number) {
     <article
       key={recipe.slug}
       aria-label={recipe.title}
-      style={{ order: index }}
       className={cn(
         "group flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-2 transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-[0_18px_40px_-24px_rgb(14_20_32/0.35)]",
       )}
