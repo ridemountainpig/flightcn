@@ -12,7 +12,7 @@ import {
 export const metadata: Metadata = buildPageMetadata({
   title: "Flight Map Recipes",
   description:
-    "Step-by-step recipes for building flight features in React — a live flight tracker, an airline route map, a flight history map, day and night with in-flight sunrise, jet-stream tailwinds, a window seat guide, ETOPS diversion areas and local arrival times, each with a working demo and full code.",
+    "Step-by-step recipes for building flight features in React — a live flight tracker, an airline route map, a flight history map, day and night with in-flight sunrise, jet-stream tailwinds, a window seat guide, ETOPS diversion areas, detours around closed airspace and local arrival times, each with a working demo and full code.",
   path: "/recipes",
   keywords: [
     "react flight tracker tutorial",
@@ -23,6 +23,7 @@ export const metadata: Metadata = buildPageMetadata({
     "jet stream map react",
     "which side of the plane to sit",
     "etops map",
+    "airspace closure flight detour",
     "flight time zone arrival time",
   ],
   ogImage: {

@@ -2465,6 +2465,8 @@ export {
   FlightRange,
   EtopsLayer,
   analyzeEtopsRoute,
+  AirspaceAvoidanceLayer,
+  analyzeAirspaceAvoidance,
   AircraftTrail,
   FlightFlow,
   DayNightTerminator,
@@ -2483,6 +2485,8 @@ export type {
   FlightRangeProps,
   EtopsLayerProps,
   EtopsRouteAnalysisOptions,
+  AirspaceAvoidanceLayerProps,
+  AirspaceAvoidanceAnalysisOptions,
   AircraftTrailAltitudeColorStop,
   AircraftTrailPosition,
   AircraftTrailProps,
@@ -2584,6 +2588,26 @@ export type {
   EtopsRouteAnalysis,
   EtopsRouteOptions,
 } from "./flight-etops";
+export {
+  AIRSPACE_ZONES,
+  AIRSPACE_DEFAULT_CRUISE_KNOTS,
+  AIRSPACE_DEFAULT_FUEL_BURN_KG_PER_HOUR,
+  AIRSPACE_DEFAULT_MARGIN_KM,
+  findAirspaceAvoidanceRoute,
+  resolveAirspaceZones,
+  getAirspaceZoneRings,
+  getAirspaceZoneLabelPoint,
+  isInsideAirspaceZone,
+  formatAirspaceMinutes,
+} from "./flight-airspace";
+export type {
+  AirspaceGeometry,
+  AirspaceZone,
+  AirspaceZoneId,
+  AirspaceZoneInput,
+  AirspaceAvoidanceOptions,
+  AirspaceAvoidanceAnalysis,
+} from "./flight-airspace";
 
 export {
   FlightTimeZoneStrip,

@@ -19,6 +19,7 @@ export type ComponentDoc = {
     | "jet-stream-layer"
     | "window-view-guide"
     | "etops-layer"
+    | "airspace-avoidance-layer"
     | "aircraft-trail"
     | "flight-flow"
     | "flight-time-zones"
@@ -1882,6 +1883,136 @@ export const componentDocs: readonly ComponentDoc[] = [
         defaultValue: "-",
         description:
           "Called with the route analysis (samples, stretches beyond the limit, worst point), or null when the route is removed",
+      },
+    ],
+  },
+  {
+    id: "airspace-avoidance-layer",
+    name: "AirspaceAvoidanceLayer",
+    description:
+      "Compares the great circle with the shortest route around closed airspace: the ideal route as a dashed line, the detour as a solid one, the closed zones as translucent polygons, and the extra distance, flying time and fuel. Comes with sample zones for Russia, Ukraine, Belarus, North Korea and Iran, and takes your own GeoJSON. A zone that contains the origin or destination is left out, since the flight can't avoid it.",
+    snippet: `<Map projection={{ type: "globe" }} center={[62, 44]} zoom={1.55}>
+  <AirspaceAvoidanceLayer
+    from="TPE"
+    to="LHR"
+    zones={["russia", "ukraine", "belarus"]}
+  />
+</Map>`,
+    mapCenter: [62, 44],
+    mapZoom: 1.55,
+    projection: { type: "globe" },
+    props: [
+      {
+        name: "from",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Route origin",
+      },
+      {
+        name: "to",
+        type: "AirportRef",
+        defaultValue: "-",
+        description: "Route destination",
+      },
+      {
+        name: "zones",
+        type: "readonly AirspaceZoneInput[]",
+        defaultValue: '["russia", "ukraine", "belarus"]',
+        description:
+          'Closed airspace: built-in ids ("russia", "ukraine", "belarus", "north-korea", "iran"), AirspaceZone objects, or GeoJSON Polygons, MultiPolygons, Features and FeatureCollections',
+      },
+      {
+        name: "marginKm",
+        type: "number",
+        defaultValue: "25",
+        description:
+          "How far each corner of the detour is moved outward from its border vertex; legs between corners only avoid crossing it",
+      },
+      {
+        name: "cruiseSpeedKnots",
+        type: "number",
+        defaultValue: "480",
+        description: "Cruise speed in still air, for the flying times",
+      },
+      {
+        name: "fuelBurnKgPerHour",
+        type: "number",
+        defaultValue: "6000",
+        description: "Fuel burn for the extra fuel and CO₂",
+      },
+      {
+        name: "showGreatCircle",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Draw the ideal great circle as a dashed line",
+      },
+      {
+        name: "showZones",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Fill the closed zones",
+      },
+      {
+        name: "showZoneLabels",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Label each closed zone with its name",
+      },
+      {
+        name: "showWaypoints",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Mark the corners the detour bends around",
+      },
+      {
+        name: "showSummary",
+        type: "boolean",
+        defaultValue: "true",
+        description: "Show the extra distance, time and fuel on the detour",
+      },
+      {
+        name: "routeColor",
+        type: "string",
+        defaultValue: '"#0f172a"',
+        description: "Detour color",
+      },
+      {
+        name: "greatCircleColor",
+        type: "string",
+        defaultValue: '"#64748b"',
+        description: "Great-circle color",
+      },
+      {
+        name: "zoneColor",
+        type: "string",
+        defaultValue: '"#dc2626"',
+        description: "Closed-zone color",
+      },
+      {
+        name: "zoneOpacity",
+        type: "number",
+        defaultValue: "0.16",
+        description:
+          "Fill opacity of zones the great circle crosses; other zones use half",
+      },
+      {
+        name: "routeWidth",
+        type: "number",
+        defaultValue: "3",
+        description: "Detour line width in pixels",
+      },
+      {
+        name: "id",
+        type: "string",
+        defaultValue: "auto-generated",
+        description: "Unique identifier for the layer's sources and layers",
+      },
+      {
+        name: "onAnalysisChange",
+        type: "(analysis: AirspaceAvoidanceAnalysis | null) => void",
+        defaultValue: "-",
+        description:
+          "Called with both distances and times, the extra distance, time, fuel and CO₂, the zones in the way and the detour's turn points",
       },
     ],
   },
