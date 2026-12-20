@@ -43,137 +43,127 @@ export function AirportSearchSection() {
   const mapZoom = useResponsiveZoom(baseZoom);
 
   return (
-    <section className="mt-14 border-t border-slate-200 pt-12 sm:mt-20 sm:pt-16 xl:flex xl:h-168 xl:flex-col">
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-        <div className="max-w-xl">
+    <section className="pt-20 sm:pt-28">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-2xl">
           <p className="section-kicker">Airport Search</p>
           <h2 className="section-title mt-4">
             The world, three letters at a time.
           </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Search by code, city, or country. Every airport is included in the
-            registry, ready for your next route.
+          <p className="mt-3 text-[15px] leading-7 text-slate-600">
+            {allAirports.length.toLocaleString("en-US")} airports ship with the
+            registry. Search by code, city or country, then drop the code into
+            your next route.
           </p>
-          <div>
-            <Link
-              href="/airports"
-              className="pressable mt-4 inline-flex items-center gap-2 rounded-lg border border-black/10 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-100"
-            >
-              View all airports
-              <ArrowUpRight className="size-4" />
-            </Link>
-          </div>
         </div>
-        <label className="flex w-full max-w-xl items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 focus-within:ring-2 focus-within:ring-orange-600 sm:px-4 sm:py-3">
-          <Search className="size-4 shrink-0 text-slate-500" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search airports"
-            placeholder="Search TPE, Tokyo, Taiwan, Narita…"
-            className="w-full bg-transparent text-sm text-slate-950 outline-none placeholder:text-slate-500"
-          />
-        </label>
+        <Link
+          href="/airports"
+          className="pressable inline-flex items-center gap-1.5 self-start text-sm font-medium text-slate-950 hover:text-orange-700 lg:self-auto"
+        >
+          Browse the directory
+          <ArrowUpRight className="link-arrow size-4" aria-hidden="true" />
+        </Link>
       </div>
-      <div className="mt-6 grid gap-3 sm:gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(19rem,0.9fr)]">
-        <div className="overflow-hidden rounded-xl border border-black/8 bg-slate-50/70 p-3 xl:h-full xl:min-h-0">
+
+      <div className="relative mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-[0_1px_2px_rgb(14_20_32/0.04),0_24px_48px_-24px_rgb(14_20_32/0.18)] lg:h-136">
+        <Map
+          className="h-72 w-full sm:h-96 lg:h-full"
+          viewport={{
+            center: selectedAirport
+              ? [selectedAirport.longitude, selectedAirport.latitude]
+              : [15, 18],
+            zoom: mapZoom,
+          }}
+          onViewportChange={() => {}}
+          styles={mapStyles}
+          projection={{ type: "globe" }}
+        >
+          {results.map((airport) => {
+            const isActive = airport.code === selectedAirport?.code;
+
+            return (
+              <FlightAirport
+                key={airport.code}
+                code={airport.code}
+                showLabel={isActive}
+                markerContent={
+                  <div
+                    className={`rounded-full border-2 border-white shadow-lg ${
+                      isActive
+                        ? "h-4 w-4 bg-orange-600"
+                        : "h-3 w-3 bg-slate-500"
+                    }`}
+                  />
+                }
+              />
+            );
+          })}
+        </Map>
+
+        {/* A floating directory, like a map app's side sheet. */}
+        <div className="flex flex-col border-t border-slate-200 bg-white lg:absolute lg:top-3 lg:bottom-3 lg:left-3 lg:w-80 lg:rounded-xl lg:border lg:shadow-[0_12px_32px_-12px_rgb(14_20_32/0.3)]">
+          <label className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3 focus-within:bg-slate-50">
+            <Search
+              className="size-4 shrink-0 text-slate-500"
+              aria-hidden="true"
+            />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label="Search airports"
+              placeholder="TPE, Tokyo, Taiwan…"
+              className="w-full bg-transparent text-sm text-slate-950 outline-none placeholder:text-slate-500"
+            />
+          </label>
           {results.length === 0 ? (
-            <div className="flex h-104 flex-col items-center justify-center rounded-[1.25rem] border border-dashed border-black/10 bg-white/70 px-4 text-center sm:h-129 xl:h-full">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-black/10 bg-white text-slate-500 shadow-sm">
-                <TowerControl />
-              </div>
-              <h3 className="mt-6 text-2xl font-semibold text-slate-900 sm:text-3xl">
-                No airport found
-              </h3>
-              <p className="mt-3 max-w-md text-sm text-slate-500 sm:text-base">
-                No airports matched the current search.
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center">
+              <TowerControl
+                className="size-6 text-slate-400"
+                aria-hidden="true"
+              />
+              <p className="text-sm text-slate-600">
+                No airport matches that search.
               </p>
             </div>
           ) : (
-            <div className="custom-scrollbar grid h-104 auto-rows-[6.5rem] gap-3 overflow-y-auto sm:h-129 sm:auto-rows-[7.5rem] sm:grid-cols-2 xl:h-full xl:min-h-0">
+            <ul className="custom-scrollbar max-h-80 min-h-0 flex-1 overflow-y-auto p-1.5 lg:max-h-none">
               {results.map((airport) => {
                 const isActive = airport.code === selectedAirport?.code;
-
                 return (
-                  <button
-                    key={airport.code}
-                    type="button"
-                    onClick={() => setSelectedAirportCode(airport.code)}
-                    className={`rounded-lg border px-3 py-3 text-left transition-colors sm:px-4 ${
-                      isActive
-                        ? "border-orange-200 bg-orange-50 text-orange-900"
-                        : "border-black/8 bg-white text-slate-950 hover:bg-slate-100"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-lg font-semibold">
-                        {airport.code}
-                      </span>
+                  <li key={airport.code}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAirportCode(airport.code)}
+                      aria-pressed={isActive}
+                      className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                        isActive ? "bg-orange-50" : "hover:bg-slate-100"
+                      }`}
+                    >
                       <span
-                        className={`max-w-28 truncate rounded-full px-2 py-1 text-[11px] font-medium ${
-                          isActive
-                            ? "bg-orange-100 text-orange-800"
-                            : "bg-slate-200 text-slate-700"
+                        className={`w-10 shrink-0 font-mono text-sm font-semibold ${
+                          isActive ? "text-orange-700" : "text-slate-950"
                         }`}
                       >
-                        {airport.country}
+                        {airport.code}
                       </span>
-                    </div>
-                    <p
-                      className={`mt-2 max-h-10 overflow-hidden text-sm leading-5 font-medium ${
-                        isActive ? "text-orange-900" : "text-slate-900"
-                      }`}
-                    >
-                      {airport.name}
-                    </p>
-                    <p
-                      className={`mt-1 text-xs ${
-                        isActive ? "text-orange-800" : "text-slate-500"
-                      }`}
-                    >
-                      {airport.city}
-                    </p>
-                  </button>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm text-slate-950">
+                          {airport.city}
+                          <span className="text-slate-500">
+                            {" "}
+                            · {airport.country}
+                          </span>
+                        </span>
+                        <span className="block truncate text-xs text-slate-500">
+                          {airport.name}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </div>
-
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 xl:h-full">
-          <Map
-            className="h-72 w-full sm:h-80 xl:h-full"
-            viewport={{
-              center: selectedAirport
-                ? [selectedAirport.longitude, selectedAirport.latitude]
-                : [15, 18],
-              zoom: mapZoom,
-            }}
-            onViewportChange={() => {}}
-            styles={mapStyles}
-            projection={{ type: "globe" }}
-          >
-            {results.map((airport) => {
-              const isActive = airport.code === selectedAirport?.code;
-
-              return (
-                <FlightAirport
-                  key={airport.code}
-                  code={airport.code}
-                  showLabel={isActive}
-                  markerContent={
-                    <div
-                      className={`rounded-full border-2 border-white shadow-lg ${
-                        isActive
-                          ? "h-4 w-4 bg-orange-600"
-                          : "h-3 w-3 bg-slate-500"
-                      }`}
-                    />
-                  }
-                />
-              );
-            })}
-          </Map>
         </div>
       </div>
     </section>

@@ -434,13 +434,14 @@ export const showcaseCopy: Record<ProductKey, ShowcaseCopy> = {
   flight: {
     eyebrow: "Live Examples",
     title: "One toolkit. Every flight perspective.",
-    description: "Pick a use case. Explore the map. Take the code.",
+    description:
+      "Pick a use case, explore the live map, and take the code. Every example is a few lines of JSX.",
   },
   satellite: {
     eyebrow: "Live Examples",
-    title: "Preview orbital paths, ground tracks, and animated satellites",
+    title: "Orbits and satellites, on the same globe.",
     description:
-      "Explore real satellite overlay patterns on the mapcn globe before installing the component into your own project.",
+      "Orbital paths, ground tracks and animated satellites. Pick one, watch it fly, take the code.",
   },
 };
 
