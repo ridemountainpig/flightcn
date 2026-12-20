@@ -22,13 +22,10 @@ export default function ErrorPage({
     <main
       id="main-content"
       tabIndex={-1}
-      className="min-h-screen bg-[#fafaf8] text-slate-950"
+      className="bg-background min-h-screen text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader
-          title="Something went wrong"
-          subtitle="Flight visualization components"
-        />
+        <AppHeader />
       </div>
       <section
         id="page-content"

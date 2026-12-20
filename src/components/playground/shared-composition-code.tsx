@@ -39,8 +39,8 @@ export function SharedCompositionCode({ snippet }: { snippet: string }) {
         />
       </div>
       {open ? (
-        <div className="scrollbar-none max-h-[420px] overflow-auto border-t border-slate-100 bg-slate-50 p-4">
-          <ShikiCodeBlock code={snippet} theme="github-light" />
+        <div className="scrollbar-none code-surface max-h-[420px] overflow-auto border-t border-slate-100 bg-slate-950 p-4">
+          <ShikiCodeBlock code={snippet} />
         </div>
       ) : null}
     </div>

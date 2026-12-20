@@ -35,9 +35,8 @@ type PageMetadataOptions = {
   keywords?: readonly string[];
   /**
    * Page-specific OG/Twitter card image; falls back to the site-wide one.
-   * Required even for pages with an opengraph-image.tsx file convention —
-   * the images set here override the file-based ones, so point at that
-   * route explicitly (e.g. "/playground/opengraph-image").
+   * The section cards live in public/og/ and are rendered by
+   * scripts/render-og.mjs (e.g. "/og/playground.png").
    */
   ogImage?: { url: string; alt: string };
 };

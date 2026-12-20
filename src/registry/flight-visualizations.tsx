@@ -64,6 +64,124 @@ import {
   type AirspaceZoneInput,
 } from "./flight-airspace";
 
+type FlightMapTheme = "light" | "dark";
+
+function getDocumentTheme(): FlightMapTheme | null {
+  if (typeof document === "undefined") return null;
+  if (document.documentElement.classList.contains("dark")) return "dark";
+  if (document.documentElement.classList.contains("light")) return "light";
+  return null;
+}
+
+function getSystemTheme(): FlightMapTheme {
+  if (typeof window === "undefined") return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}
+
+/**
+ * Resolves light/dark the same way as Map’s basemap: `html` class (e.g. next-themes)
+ * or `prefers-color-scheme` when unset.
+ */
+export function useFlightMapTheme(): FlightMapTheme {
+  const [theme, setTheme] = useState<FlightMapTheme>(
+    () => getDocumentTheme() ?? getSystemTheme(),
+  );
+
+  useEffect(() => {
+    // The class can change between the first render and this effect (a page
+    // that set it unmounting during a client navigation), so re-read it.
+    const sync = () => setTheme(getDocumentTheme() ?? getSystemTheme());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSystem = (e: MediaQueryListEvent) => {
+      if (!getDocumentTheme()) setTheme(e.matches ? "dark" : "light");
+    };
+    mediaQuery.addEventListener("change", onSystem);
+
+    return () => {
+      observer.disconnect();
+      mediaQuery.removeEventListener("change", onSystem);
+    };
+  }, []);
+
+  return theme;
+}
+
+/** Default ink for routes drawn on a light basemap. */
+const ROUTE_INK_LIGHT = "#0f172a";
+/** Default ink for routes drawn on a dark basemap. */
+const ROUTE_INK_DARK = "#e8e8e8";
+
+/** Relative luminance (0–1) of a CSS color, or null when it can't be read. */
+function cssColorLuminance(value: unknown): number | null {
+  if (typeof value !== "string" || typeof document === "undefined") {
+    return null;
+  }
+  // The canvas normalizes any CSS color to #rrggbb or rgba(r, g, b, a).
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return null;
+  context.fillStyle = "#010203";
+  context.fillStyle = value;
+  const normalized = context.fillStyle;
+  if (normalized === "#010203" && value.trim() !== "#010203") return null;
+  const channels = normalized.startsWith("#")
+    ? [1, 3, 5].map((i) => parseInt(normalized.slice(i, i + 2), 16))
+    : (normalized.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  if (channels.length < 3 || channels.some(Number.isNaN)) return null;
+  const [r, g, b] = channels.map((channel) => channel / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Whether the enclosing map's basemap is dark, read from its background
+ * layer, so a `<Map theme="light">` on a dark page still gets dark ink.
+ * Null until the style is loaded or when it has no plain background color.
+ */
+function useBasemapIsDark(): boolean | null {
+  const { map, isLoaded } = useMap();
+  const [isDark, setIsDark] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    const read = () => {
+      const background = map
+        .getStyle()
+        ?.layers?.find((layer) => layer.type === "background");
+      const luminance = background
+        ? cssColorLuminance(
+            map.getPaintProperty(background.id, "background-color"),
+          )
+        : null;
+      setIsDark(luminance === null ? null : luminance < 0.4);
+    };
+    read();
+    map.on("styledata", read);
+    return () => {
+      map.off("styledata", read);
+    };
+  }, [map, isLoaded]);
+  return isDark;
+}
+
+/**
+ * The default route ink for the enclosing basemap: light ink on a dark
+ * basemap, dark ink on a light one. Falls back to the page theme until the
+ * basemap can be read.
+ */
+function useRouteInk(): string {
+  const pageTheme = useFlightMapTheme();
+  const basemapIsDark = useBasemapIsDark();
+  const dark = basemapIsDark ?? pageTheme === "dark";
+  return dark ? ROUTE_INK_DARK : ROUTE_INK_LIGHT;
+}
+
 type Coordinates = [number, number];
 type RouteGeometry =
   | { type: "LineString"; coordinates: Coordinates[] }
@@ -499,7 +617,7 @@ function FlightTracker({
   to,
   progress,
   id: propId,
-  completedColor = "#0f172a",
+  completedColor: completedColorProp,
   remainingColor = "#94a3b8",
   width = 3,
   showAirports = true,
@@ -512,6 +630,8 @@ function FlightTracker({
   iconSize = 26,
   npoints = 140,
 }: FlightTrackerProps) {
+  const routeInk = useRouteInk();
+  const completedColor = completedColorProp ?? routeInk;
   const autoId = useId();
   const id = propId ?? autoId;
   const sourceId = `flight-tracker-source-${id}`;
@@ -1482,7 +1602,7 @@ export type EtopsLayerProps = {
   color?: string;
   /** Opacity of each circle's fill (default: 0.06) */
   fillOpacity?: number;
-  /** Route color where an alternate is within the limit (default: "#0f172a") */
+  /** Route color where an alternate is within the limit (default: dark ink, light on a dark basemap) */
   routeColor?: string;
   /** Route and readout color beyond the limit (default: "#dc2626") */
   warningColor?: string;
@@ -1590,7 +1710,7 @@ function EtopsLayer({
   circles = "all",
   color = "#0284c7",
   fillOpacity = 0.06,
-  routeColor = "#0f172a",
+  routeColor: routeColorProp,
   warningColor = "#dc2626",
   routeWidth = 3,
   showAlternates = true,
@@ -1602,6 +1722,8 @@ function EtopsLayer({
   id: propId,
   onAnalysisChange,
 }: EtopsLayerProps) {
+  const routeInk = useRouteInk();
+  const routeColor = routeColorProp ?? routeInk;
   const { map, isLoaded } = useMap();
   const autoId = useId();
   const id = propId ?? autoId;
@@ -2021,7 +2143,7 @@ export type AirspaceAvoidanceLayerProps = {
   showWaypoints?: boolean;
   /** Show the extra distance, time and fuel on the detour (default: true) */
   showSummary?: boolean;
-  /** Detour color (default: "#0f172a") */
+  /** Detour color (default: dark ink, light on a dark basemap) */
   routeColor?: string;
   /** Great-circle color (default: "#64748b") */
   greatCircleColor?: string;
@@ -2123,7 +2245,7 @@ function AirspaceAvoidanceLayer({
   showZoneLabels = true,
   showWaypoints = true,
   showSummary = true,
-  routeColor = "#0f172a",
+  routeColor: routeColorProp,
   greatCircleColor = "#64748b",
   zoneColor = "#dc2626",
   zoneOpacity = 0.16,
@@ -2131,6 +2253,8 @@ function AirspaceAvoidanceLayer({
   id: propId,
   onAnalysisChange,
 }: AirspaceAvoidanceLayerProps) {
+  const routeInk = useRouteInk();
+  const routeColor = routeColorProp ?? routeInk;
   const autoId = useId();
   const id = propId ?? autoId;
   const sourceId = `airspace-source-${id}`;
@@ -4256,7 +4380,9 @@ function NightLightsLayer({
       type: "raster",
       source: sourceId,
       paint: {
-        "raster-opacity": clamp(opacity),
+        // Starts hidden and fades in once the first imagery frame paints.
+        "raster-opacity": 0,
+        "raster-opacity-transition": { duration: 900, delay: 0 },
         "raster-fade-duration": 0,
         "raster-resampling": "linear",
       },
@@ -4270,14 +4396,18 @@ function NightLightsLayer({
         // The map or its style may already be disposed.
       }
     };
-    // Opacity is updated below without remounting.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, isLoaded, sourceId, layerId]);
 
+  // Opacity is applied here, without remounting the layer.
+  const [painted, setPainted] = useState(false);
   useEffect(() => {
     if (!map || !isLoaded || !map.getLayer(layerId)) return;
-    map.setPaintProperty(layerId, "raster-opacity", clamp(opacity));
-  }, [map, isLoaded, layerId, opacity]);
+    map.setPaintProperty(
+      layerId,
+      "raster-opacity",
+      painted ? clamp(opacity) : 0,
+    );
+  }, [map, isLoaded, layerId, opacity, painted]);
 
   const loadedRef = useRef(false);
   const colorKey = color;
@@ -4317,6 +4447,7 @@ function NightLightsLayer({
         if (map.getSource(sourceId) === source) source.pause();
       });
       map.triggerRepaint();
+      setPainted(true);
       if (validTime && !loadedRef.current) {
         loadedRef.current = true;
         onLoadRef.current?.();

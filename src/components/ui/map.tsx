@@ -52,13 +52,13 @@ function useResolvedTheme(themeProp?: "light" | "dark"): Theme {
   useEffect(() => {
     if (themeProp) return; // Skip detection if theme is provided via prop
 
+    // The class can change between the first render and this effect (a page
+    // that set it unmounting during a client navigation), so re-read it.
+    const sync = () => setDetectedTheme(getDocumentTheme() ?? getSystemTheme());
+    sync();
+
     // Watch for document class changes (e.g., next-themes toggling dark class)
-    const observer = new MutationObserver(() => {
-      const docTheme = getDocumentTheme();
-      if (docTheme) {
-        setDetectedTheme(docTheme);
-      }
-    });
+    const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],

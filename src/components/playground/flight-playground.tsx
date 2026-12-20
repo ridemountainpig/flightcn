@@ -62,6 +62,10 @@ import { ExportPngButton } from "./export-png-button";
 import { ShareLinkButton } from "./share-link-button";
 import { SharedCompositionCode } from "./shared-composition-code";
 
+function siteIsDark() {
+  return document.documentElement.classList.contains("dark");
+}
+
 const INITIAL_LAYER: PlaygroundLayer = {
   id: "layer-initial-route",
   type: "flight-route",
@@ -358,7 +362,15 @@ export function FlightPlaygroundPage() {
     const encoded = params.get("s");
     const sharedView = params.get("view") === "1";
     const decoded = encoded ? decodePlaygroundState(encoded) : null;
-    if (!decoded && !sharedView) return;
+    if (!decoded && !sharedView) {
+      // A fresh playground starts on the basemap that matches the site.
+      if (siteIsDark()) {
+        queueMicrotask(() =>
+          setMapConfig((previous) => ({ ...previous, theme: "dark" })),
+        );
+      }
+      return;
+    }
     queueMicrotask(() => {
       if (decoded) {
         setLayers(decoded.layers);
@@ -419,7 +431,10 @@ export function FlightPlaygroundPage() {
   const resetPlayground = () => {
     const initial = structuredClone(INITIAL_LAYER);
     setLayers([initial]);
-    setMapConfig(DEFAULT_MAP_CONFIG);
+    setMapConfig({
+      ...DEFAULT_MAP_CONFIG,
+      theme: siteIsDark() ? "dark" : "light",
+    });
     setExpandedId(initial.id);
   };
 
@@ -509,12 +524,9 @@ export function FlightPlaygroundPage() {
       ...new Set(visibleLayers.map((layer) => layerName(layer.type))),
     ];
     return (
-      <main id="main-content" tabIndex={-1} className="min-h-dvh bg-[#fafaf8]">
+      <main id="main-content" tabIndex={-1} className="bg-background min-h-dvh">
         <div className="site-shell flex flex-col gap-4">
-          <AppHeader
-            title="Playground"
-            subtitle="Shared flight visualization"
-          />
+          <AppHeader />
           <div
             id="page-content"
             tabIndex={-1}
@@ -566,23 +578,20 @@ export function FlightPlaygroundPage() {
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="min-h-dvh bg-[#fafaf8]">
+    <main id="main-content" tabIndex={-1} className="bg-background min-h-dvh">
       <div className="site-shell flex flex-col gap-4">
-        <AppHeader
-          title="Playground"
-          subtitle="Compose flight visualizations"
-        />
+        <AppHeader />
         <div
           id="page-content"
           tabIndex={-1}
-          className="flex flex-wrap items-end justify-between gap-4 py-6"
+          className="flex flex-wrap items-end justify-between gap-4 pt-10 pb-8 sm:pt-14"
         >
           <div>
-            <p className="section-kicker mb-3">Compose, preview, copy</p>
-            <h1 className="section-title text-slate-950">
+            <p className="section-kicker">Compose, preview, copy</p>
+            <h1 className="section-title mt-4 text-slate-950">
               Flight visualization playground.
             </h1>
-            <p className="mt-3 max-w-xl text-sm text-slate-600">
+            <p className="mt-4 max-w-2xl text-[15px] leading-7 text-slate-600">
               Stack routes, trackers, networks, trails, and more on one map —
               reorder them, tune every prop, then copy the composed code or
               share the link.
@@ -615,7 +624,7 @@ export function FlightPlaygroundPage() {
           <div className="flex w-full min-w-0 flex-col gap-4 lg:flex-1">
             {mapPreview}
 
-            <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+            <div className="code-surface overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
               <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-2.5">
                 <span className="font-mono text-[10px] tracking-widest text-slate-400">
                   GENERATED CODE

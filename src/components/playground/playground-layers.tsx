@@ -950,9 +950,9 @@ export function layerSnippetLines(layer: PlaygroundLayer): string[] {
         `from="${p.from}"`,
         `to="${p.to}"`,
         `progress={${p.progress}}`,
-        p.completedColor !== "#0f172a"
-          ? `completedColor="${p.completedColor}"`
-          : null,
+        // Always emitted: the component's default ink follows the basemap,
+        // so leaving it out would not reproduce the preview.
+        `completedColor="${p.completedColor}"`,
         p.remainingColor !== "#94a3b8"
           ? `remainingColor="${p.remainingColor}"`
           : null,

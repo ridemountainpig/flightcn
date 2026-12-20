@@ -53,7 +53,7 @@ export function DocsMapMountWhenVisible({
         <div
           className={
             placeholderClassName ??
-            "flex h-80 w-full items-center justify-center bg-[#d9d8d6] text-sm text-slate-500 sm:h-96"
+            "flex h-80 w-full items-center justify-center bg-slate-200 text-sm text-slate-500 sm:h-96"
           }
           style={lastHeight !== null ? { minHeight: lastHeight } : undefined}
           aria-hidden

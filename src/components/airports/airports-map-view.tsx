@@ -35,19 +35,21 @@ export function AirportsMapView() {
     <main
       id="main-content"
       tabIndex={-1}
-      className="min-h-dvh bg-[#fafaf8] text-slate-950"
+      className="bg-background min-h-dvh text-slate-950"
     >
       <div className="site-shell">
-        <AppHeader title="Airports" subtitle="Explore the airport directory" />
+        <AppHeader />
         <section
           id="page-content"
           tabIndex={-1}
-          className="flex flex-wrap items-end justify-between gap-4 py-7 sm:py-9"
+          className="flex flex-wrap items-end justify-between gap-4 pt-10 pb-8 sm:pt-14"
         >
           <div>
-            <p className="section-kicker mb-3">Every route starts somewhere</p>
-            <h1 className="section-title">Search airports by IATA code.</h1>
-            <p className="mt-3 text-sm text-slate-500">
+            <p className="section-kicker">Every route starts somewhere</p>
+            <h1 className="section-title mt-4">
+              Search airports by IATA code.
+            </h1>
+            <p className="mt-4 max-w-2xl text-[15px] leading-7 text-slate-600">
               Look up any airport in the flightcn registry by IATA code, city,
               country, or name. Preview its location on the map and copy the
               code into your next flight route.
@@ -70,7 +72,6 @@ export function AirportsMapView() {
               center={[0, 20]}
               zoom={2}
               styles={mapStyles}
-              theme="light"
               onViewportChange={handleViewportChange}
             >
               <MapControls />

@@ -424,33 +424,6 @@ export const examplesByProduct: Record<ProductKey, readonly ExampleConfig[]> = {
   satellite: satelliteExamples,
 };
 
-export type HeroCopy = {
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  ctaPrimary: string;
-  ctaSecondary: string;
-};
-
-export const heroCopy: Record<ProductKey, HeroCopy> = {
-  flight: {
-    eyebrow: "flightcn + mapcn",
-    title: "Put your flight data in motion.",
-    subtitle:
-      "Routes, live tracking, networks, trails and satellite orbits — built with MapLibre and mapcn. Start with two IATA codes.",
-    ctaPrimary: "Explore Examples",
-    ctaSecondary: "View Docs",
-  },
-  satellite: {
-    eyebrow: "flightcn + mapcn",
-    title: "A new perspective on every orbit.",
-    subtitle:
-      "Drop animated orbits, ground tracks, and custom satellite markers onto a MapLibre globe projection with the flightcn satellite component.",
-    ctaPrimary: "Explore Examples",
-    ctaSecondary: "View Docs",
-  },
-};
-
 export type ShowcaseCopy = {
   eyebrow: string;
   title: string;
@@ -461,19 +434,18 @@ export const showcaseCopy: Record<ProductKey, ShowcaseCopy> = {
   flight: {
     eyebrow: "Live Examples",
     title: "One toolkit. Every flight perspective.",
-    description: "Pick a use case. Explore the map. Take the code.",
+    description:
+      "Pick a use case, explore the live map, and take the code. Every example is a few lines of JSX.",
   },
   satellite: {
     eyebrow: "Live Examples",
-    title: "Preview orbital paths, ground tracks, and animated satellites",
+    title: "Orbits and satellites, on the same globe.",
     description:
-      "Explore real satellite overlay patterns on the mapcn globe before installing the component into your own project.",
+      "Orbital paths, ground tracks and animated satellites. Pick one, watch it fly, take the code.",
   },
 };
 
 export type InstallStepsCopy = {
-  heroTitle: string;
-  heroSubtitle: string;
   step1Title: string;
   step1Description: string;
   step2ImportCode: string;
@@ -488,8 +460,6 @@ export type InstallStepsCopy = {
 
 export const installSteps: Record<ProductKey, InstallStepsCopy> = {
   flight: {
-    heroTitle: "Flight Install Guide",
-    heroSubtitle: "Install the route components for mapcn + flightcn",
     step1Title: "Install the flight components",
     step1Description:
       "Use `shadcn add` to pull the flight route components into your current project.",
@@ -512,8 +482,6 @@ import { FlightRoute } from "@/components/ui/flight";`,
     crossLinkPrefix: "Need the orbital overlay instead? See the",
   },
   satellite: {
-    heroTitle: "Satellite Install Guide",
-    heroSubtitle: "Install the orbital overlay component for mapcn",
     step1Title: "Install the satellite component",
     step1Description:
       "Use `shadcn add` to pull the `SatelliteOrbit` component into your current project.",

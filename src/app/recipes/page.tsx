@@ -27,7 +27,7 @@ export const metadata: Metadata = buildPageMetadata({
     "flight time zone arrival time",
   ],
   ogImage: {
-    url: "/recipes/opengraph-image",
+    url: "/og/recipes.png",
     alt: "flightcn recipes — step-by-step flight features for React",
   },
 });

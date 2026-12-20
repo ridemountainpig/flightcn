@@ -91,7 +91,7 @@ export function JetStreamFlightDemo({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "relative h-96 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] lg:h-[480px]",
+        "relative h-96 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-slate-100 lg:h-[480px]",
         className,
       )}
     >
@@ -120,7 +120,6 @@ export function JetStreamFlightDemo({ className }: { className?: string }) {
           showLabel
           width={2.5}
           opacity={0.95}
-          color="#0f172a"
           windsAloft={{
             onWindsChange: (value) => setWinds({ index: routeIndex, value }),
           }}

@@ -28,8 +28,12 @@ import {
   type ExampleConfig,
   type ExampleId,
 } from "@/components/home/home-config";
-import type { ProductKey } from "@/components/product-switcher";
+import {
+  ProductSwitcher,
+  type ProductKey,
+} from "@/components/product-switcher";
 import { useResponsiveZoom } from "@/lib/map-responsive-zoom";
+import { ChapterKicker } from "@/components/chapter-kicker";
 
 const CUSTOM_SATELLITE_SVG_PATHS = {
   asteroid: "/showcase/asteroid.svg",
@@ -280,36 +284,39 @@ function renderExample(exampleId: ExampleId, animated: boolean): ReactNode {
   }
 }
 
-function ExampleDetailsCard({
+/** The selected example's story and code, beside the map. */
+function ExampleCodePanel({
   selectedExample,
 }: {
   selectedExample: ExampleConfig;
 }) {
   return (
-    <div className="order-3 min-w-0 rounded-xl border border-black/8 bg-white/92 p-4 xl:order-3 xl:col-span-2">
-      <p className="section-kicker">{selectedExample.eyebrow}</p>
-      <h2 className="mt-2 text-lg font-semibold text-slate-950 sm:text-xl">
-        {selectedExample.title}
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-slate-600">
-        {selectedExample.description}
-      </p>
-      <div className="mt-4 overflow-hidden rounded-xl bg-slate-950 text-slate-100">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 font-mono text-[10px] text-slate-300">
-          <span>EXAMPLE · TSX</span>
-          <CopyButton
-            key={selectedExample.code}
-            text={selectedExample.code}
-            label="Copy example code"
-            className="hover:bg-white/10"
-          />
-        </div>
-        <div className="custom-scrollbar max-w-full overflow-x-auto px-4 py-4">
-          <ShikiCodeBlock
-            code={selectedExample.code}
-            className="[&_pre]:text-[11px] sm:[&_pre]:text-xs"
-          />
-        </div>
+    <div className="code-surface flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-slate-950 text-slate-100 xl:h-full">
+      <div className="border-b border-white/10 px-5 pt-5 pb-4">
+        <p className="font-mono text-[10px] tracking-[0.15em] text-orange-300 uppercase">
+          {selectedExample.eyebrow}
+        </p>
+        <h3 className="mt-2 text-lg font-medium tracking-[-0.02em] text-white">
+          {selectedExample.title}
+        </h3>
+        <p className="mt-1.5 text-[13px] leading-6 text-slate-400">
+          {selectedExample.description}
+        </p>
+      </div>
+      <div className="flex items-center justify-between border-b border-white/10 pr-2 pl-5 font-mono text-[10px] tracking-[0.12em] text-slate-500">
+        <span>EXAMPLE.TSX</span>
+        <CopyButton
+          key={selectedExample.code}
+          text={selectedExample.code}
+          label="Copy example code"
+          className="hover:bg-white/10"
+        />
+      </div>
+      <div className="custom-scrollbar min-h-0 max-w-full flex-1 overflow-auto px-5 py-4">
+        <ShikiCodeBlock
+          code={selectedExample.code}
+          className="[&_pre]:text-[11px] sm:[&_pre]:text-xs"
+        />
       </div>
     </div>
   );
@@ -333,7 +340,7 @@ function ExamplePreview({
   ].includes(selectedExample.id);
 
   return (
-    <div className="relative order-1 h-72 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-120 xl:order-1 xl:h-152">
+    <div className="relative h-80 min-w-0 overflow-hidden rounded-xl bg-slate-100 sm:h-104 xl:h-full">
       <Map
         className="h-full w-full"
         viewport={{
@@ -363,7 +370,7 @@ function ExamplePreview({
         </button>
       ) : null}
       {selectedExample.id === "route-hover" && (
-        <div className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[min(11.5rem,calc(100%-1rem))] rounded-2xl border border-black/10 bg-white/95 px-2.5 py-2 shadow-[0_8px_22px_rgba(15,23,42,0.1)] backdrop-blur sm:bottom-4 sm:left-4 sm:max-w-64 sm:rounded-3xl sm:px-5 sm:py-4 sm:shadow-[0_12px_30px_rgba(15,23,42,0.12)]">
+        <div className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[min(11.5rem,calc(100%-1rem))] rounded-2xl border border-white/10 bg-white/95 px-2.5 py-2 shadow-[0_8px_22px_rgba(15,23,42,0.1)] backdrop-blur sm:bottom-4 sm:left-4 sm:max-w-64 sm:rounded-3xl sm:px-5 sm:py-4 sm:shadow-[0_12px_30px_rgba(15,23,42,0.12)]">
           <p className="text-[11px] leading-snug font-semibold text-slate-950 sm:text-xs sm:leading-[1.6]">
             Taipei (TPE) ↔ Tokyo (HND)
           </p>
@@ -400,6 +407,30 @@ function ExamplePreview({
   );
 }
 
+const EXAMPLE_GROUPS: readonly { name: string; ids: readonly ExampleId[] }[] = [
+  {
+    name: "Routes",
+    ids: [
+      "flight-route",
+      "animation",
+      "airport-dot",
+      "flight-routes",
+      "multiple-leg",
+      "route-hover",
+      "globe",
+      "flight-route-label",
+    ],
+  },
+  { name: "Tracking", ids: ["flight-tracker", "flight-flow"] },
+  { name: "Networks", ids: ["flight-network", "flight-range"] },
+  { name: "Trails", ids: ["aircraft-trail"] },
+  {
+    name: "Satellite",
+    ids: ["satellite-orbit", "satellite-orbits", "satellite-custom-icon"],
+  },
+];
+
+/** Category tabs, then one chip per example in the open category. */
 function ExampleSelector({
   examples,
   selectedExample,
@@ -409,83 +440,60 @@ function ExampleSelector({
   selectedExample: ExampleConfig;
   onSelect: (exampleId: ExampleId) => void;
 }) {
-  const groups = [
-    {
-      name: "Routes",
-      ids: [
-        "flight-route",
-        "animation",
-        "airport-dot",
-        "flight-routes",
-        "multiple-leg",
-        "route-hover",
-        "globe",
-        "flight-route-label",
-      ],
-    },
-    { name: "Tracking", ids: ["flight-tracker", "flight-flow"] },
-    { name: "Networks", ids: ["flight-network", "flight-range"] },
-    { name: "Trails", ids: ["aircraft-trail"] },
-    {
-      name: "Satellite",
-      ids: ["satellite-orbit", "satellite-orbits", "satellite-custom-icon"],
-    },
-  ];
-  return (
-    <div className="order-2 min-w-0 rounded-xl border border-black/8 bg-white/92 p-3 sm:p-3 xl:order-2 xl:flex xl:h-152 xl:flex-col">
-      <div className="flex items-center justify-between px-2 pb-2 sm:px-2">
-        <p className="section-kicker">Examples</p>
-        <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
-          {examples.length}
-        </span>
-      </div>
-      <div className="custom-scrollbar max-h-[32rem] space-y-2 overflow-y-auto px-1 pr-1.5 sm:px-1 xl:max-h-none xl:min-h-0 xl:flex-1">
-        {groups.map((group) => {
-          const items = examples.filter((example) =>
-            group.ids.includes(example.id),
-          );
-          if (!items.length) return null;
-          return (
-            <div key={group.name}>
-              <p className="px-3 pt-4 pb-2 text-[10px] font-semibold tracking-widest text-slate-500 uppercase">
-                {group.name}
-              </p>
-              {items.map((example) => {
-                const isActive = example.id === selectedExample.id;
+  const groups = EXAMPLE_GROUPS.map((group) => ({
+    name: group.name,
+    items: examples.filter((example) => group.ids.includes(example.id)),
+  })).filter((group) => group.items.length > 0);
+  const activeGroup =
+    groups.find((group) =>
+      group.items.some((example) => example.id === selectedExample.id),
+    ) ?? groups[0];
 
-                return (
-                  <button
-                    key={example.id}
-                    type="button"
-                    onClick={() => onSelect(example.id)}
-                    aria-pressed={isActive}
-                    className={`flex w-full items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-left transition-colors sm:gap-3 sm:px-3 sm:py-2 ${
-                      isActive
-                        ? "border-orange-200 bg-orange-50 text-orange-900"
-                        : "border-transparent text-slate-600 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span
-                      className={`size-2 shrink-0 rounded-full ${
-                        isActive ? "bg-orange-600" : "bg-slate-300"
-                      }`}
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium">
-                        {example.label}
-                      </span>
-                      <span
-                        className={`mt-1 block text-xs ${
-                          isActive ? "text-orange-800" : "text-slate-500"
-                        }`}
-                      >
-                        {example.eyebrow}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+  return (
+    <div className="flex min-w-0 flex-col gap-3 px-1 pb-1 sm:flex-row sm:items-center sm:gap-4">
+      {groups.length > 1 ? (
+        <div
+          role="group"
+          aria-label="Example categories"
+          className="flex shrink-0 gap-1 overflow-x-auto rounded-lg bg-slate-200/60 p-1"
+        >
+          {groups.map((group) => {
+            const isActive = group.name === activeGroup.name;
+            return (
+              <button
+                key={group.name}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => onSelect(group.items[0].id)}
+                className={`pressable rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap ${
+                  isActive
+                    ? "bg-white text-slate-950 shadow-sm"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
+              >
+                {group.name}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <div className="custom-scrollbar -mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 py-0.5">
+        {activeGroup.items.map((example) => {
+          const isActive = example.id === selectedExample.id;
+          return (
+            <button
+              key={example.id}
+              type="button"
+              onClick={() => onSelect(example.id)}
+              aria-pressed={isActive}
+              className={`pressable rounded-full border px-3 py-1.5 text-[13px] whitespace-nowrap ${
+                isActive
+                  ? "border-orange-300 bg-orange-50 text-orange-800"
+                  : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-950"
+              }`}
+            >
+              {example.label}
+            </button>
           );
         })}
       </div>
@@ -493,7 +501,13 @@ function ExampleSelector({
   );
 }
 
-export function ShowcaseSection({ product }: { product: ProductKey }) {
+export function ShowcaseSection({
+  product,
+  onProductChange,
+}: {
+  product: ProductKey;
+  onProductChange: (next: ProductKey) => void;
+}) {
   const examples = useMemo(() => examplesByProduct[product], [product]);
   const [selectedProduct, setSelectedProduct] = useState(product);
   const [selectedExampleId, setSelectedExampleId] = useState<ExampleId>(
@@ -514,28 +528,28 @@ export function ShowcaseSection({ product }: { product: ProductKey }) {
   };
 
   return (
-    <section
-      id="showcase"
-      className="mt-4 scroll-mt-6 border-t border-slate-200 pt-12 sm:pt-16"
-    >
-      <div className="mb-8">
-        <p className="section-kicker">{copy.eyebrow}</p>
-        <h2 className="section-title mt-4">{copy.title}</h2>
-        <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">
-          {copy.description}
-        </p>
+    <section id="showcase" className="scroll-mt-6 pt-20 sm:pt-28">
+      <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <ChapterKicker index={1} total={3}>
+            {copy.eyebrow}
+          </ChapterKicker>
+          <h2 className="section-title mt-4 max-w-2xl">{copy.title}</h2>
+          <p className="mt-3 max-w-2xl text-[15px] leading-7 text-slate-600">
+            {copy.description}
+          </p>
+        </div>
+        <ProductSwitcher value={product} onChange={onProductChange} />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/60 p-2 sm:p-3">
-        <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]">
-          <ExamplePreview selectedExample={selectedExample} />
-          <ExampleSelector
-            examples={examples}
-            selectedExample={selectedExample}
-            onSelect={handleSelectExample}
-          />
-          <ExampleDetailsCard selectedExample={selectedExample} />
-        </div>
+      <ExampleSelector
+        examples={examples}
+        selectedExample={selectedExample}
+        onSelect={handleSelectExample}
+      />
+      <div className="mt-3 grid min-w-0 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgb(14_20_32/0.04),0_24px_48px_-24px_rgb(14_20_32/0.18)] xl:h-148 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <ExamplePreview selectedExample={selectedExample} />
+        <ExampleCodePanel selectedExample={selectedExample} />
       </div>
     </section>
   );
