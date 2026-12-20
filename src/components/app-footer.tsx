@@ -60,13 +60,13 @@ export function AppFooter({ className }: { className?: string } = {}) {
             aria-label="Go to homepage"
             className="group inline-flex items-center gap-3"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-950">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] dark:ring-1 dark:ring-white/15">
               <Image
                 src="/flightcn-icon.svg"
                 alt=""
                 width={24}
                 height={24}
-                className="app-logo-plane h-6 w-6 object-contain"
+                className="app-logo-plane size-full object-contain"
               />
             </span>
             <span className="text-lg font-semibold tracking-[-0.055em] text-slate-950">

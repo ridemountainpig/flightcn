@@ -322,7 +322,7 @@ export function PassportExportDialog({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[1400] bg-slate-950/40" />
+        <Dialog.Overlay className="fixed inset-0 z-[1400] bg-black/50" />
         <Dialog.Content className="fade-rise fixed top-1/2 left-1/2 z-[1400] max-h-[calc(100dvh-32px)] w-[min(860px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 text-slate-950 shadow-2xl shadow-slate-900/20 sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div>

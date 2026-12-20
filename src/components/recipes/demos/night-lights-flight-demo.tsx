@@ -92,7 +92,7 @@ export function NightLightsFlightDemo({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "relative h-80 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-[#ececeb] sm:h-96 lg:h-[480px]",
+        "relative h-80 min-w-0 overflow-hidden rounded-xl border border-black/8 bg-slate-100 sm:h-96 lg:h-[480px]",
         className,
       )}
     >

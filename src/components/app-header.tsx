@@ -7,6 +7,7 @@ import { ArrowUpRight, Github } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { SiteNavMenu, defaultSiteNavItems } from "@/components/site-nav-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const appHeaderNavItems = [
   ...defaultSiteNavItems,
@@ -18,15 +19,27 @@ const appHeaderNavItems = [
   },
 ];
 
-export function AppHeader({
-  title,
-  subtitle,
-  className,
-}: {
-  title: string;
-  subtitle: string;
-  className?: string;
-}) {
+const navLinks = [
+  { label: "Docs", href: "/docs", match: (p: string) => p.startsWith("/docs") },
+  {
+    label: "Playground",
+    href: "/playground",
+    match: (p: string) => p === "/playground",
+  },
+  { label: "Blocks", href: "/blocks", match: (p: string) => p === "/blocks" },
+  {
+    label: "Recipes",
+    href: "/recipes",
+    match: (p: string) => p.startsWith("/recipes"),
+  },
+  {
+    label: "Passport",
+    href: "/passport",
+    match: (p: string) => p === "/passport",
+  },
+];
+
+export function AppHeader({ className }: { className?: string }) {
   const pathname = usePathname();
   return (
     <header
@@ -40,93 +53,43 @@ export function AppHeader({
           <Link
             href="/"
             aria-label="Go to homepage"
-            className="pressable group flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white sm:size-9"
+            className="pressable group flex size-10 shrink-0 items-center justify-center rounded-[10px] sm:size-9 dark:ring-1 dark:ring-white/15"
           >
             <Image
               src="/flightcn-icon.svg"
               alt="flightcn icon"
               width={24}
               height={24}
-              className="app-logo-plane h-5 w-5 shrink-0 object-contain sm:h-7 sm:w-7"
+              className="app-logo-plane size-full shrink-0 object-contain"
             />
           </Link>
-          <div className="min-w-0">
-            <p className="text-xl font-semibold tracking-[-0.055em]">
-              flightcn
-            </p>
-            <p className="hidden text-[10px] leading-4 text-slate-500 sm:block">
-              {title === "flightcn" ? subtitle : title}
-            </p>
-          </div>
+          <Link
+            href="/"
+            tabIndex={-1}
+            className="text-xl font-semibold tracking-[-0.055em]"
+          >
+            flightcn
+          </Link>
         </div>
 
         <nav
           aria-label="Main navigation"
           className="hidden shrink-0 items-center gap-1 text-sm text-slate-600 md:flex"
         >
-          <Link
-            href="/playground"
-            aria-current={pathname === "/playground" ? "page" : undefined}
-            className="app-nav-link"
-          >
-            Playground
-          </Link>
-          <Link
-            href="/blocks"
-            aria-current={pathname === "/blocks" ? "page" : undefined}
-            className="app-nav-link"
-          >
-            Blocks
-          </Link>
-          <Link
-            href="/recipes"
-            aria-current={pathname.startsWith("/recipes") ? "page" : undefined}
-            className="app-nav-link"
-          >
-            Recipes
-          </Link>
-          <Link
-            href="/passport"
-            aria-current={pathname === "/passport" ? "page" : undefined}
-            className="app-nav-link"
-          >
-            Passport
-          </Link>
-          <Link
-            href="/docs"
-            aria-current={
-              pathname.startsWith("/docs") &&
-              !pathname.startsWith("/docs/install")
-                ? "page"
-                : undefined
-            }
-            className="app-nav-link"
-          >
-            Docs
-          </Link>
-          {/* Too many links for tablet widths: these two join from lg up,
-              and stay reachable from the footer and docs below that. */}
-          <span className="hidden lg:contents">
+          {navLinks.map((link) => (
             <Link
-              href="/docs/install"
-              aria-current={
-                pathname.startsWith("/docs/install") ? "page" : undefined
-              }
+              key={link.href}
+              href={link.href}
+              aria-current={link.match(pathname) ? "page" : undefined}
               className="app-nav-link"
             >
-              Install
+              {link.label}
             </Link>
-            <Link
-              href="/airports"
-              aria-current={pathname === "/airports" ? "page" : undefined}
-              className="app-nav-link"
-            >
-              Airports
-            </Link>
-          </span>
+          ))}
+          <ThemeToggle className="ml-2" />
           <a
             href="https://github.com/ridemountainpig/flightcn"
-            className="pressable ml-3 inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-white hover:bg-slate-800"
+            className="pressable ml-1 inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2 text-white hover:bg-slate-800"
           >
             <Github size={15} aria-hidden="true" />
             GitHub
@@ -136,7 +99,8 @@ export function AppHeader({
             />
           </a>
         </nav>
-        <div className="md:hidden">
+        <div className="flex items-center gap-1 md:hidden">
+          <ThemeToggle />
           <SiteNavMenu items={appHeaderNavItems} />
         </div>
       </div>

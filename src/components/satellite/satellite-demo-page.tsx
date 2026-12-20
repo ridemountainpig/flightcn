@@ -122,12 +122,9 @@ export function SatelliteDemoPage() {
 
   if (viewMode) {
     return (
-      <main id="main-content" tabIndex={-1} className="min-h-dvh bg-[#fafaf8]">
+      <main id="main-content" tabIndex={-1} className="bg-background min-h-dvh">
         <div className="site-shell flex flex-col gap-4">
-          <AppHeader
-            title="Satellite playground"
-            subtitle="Shared satellite visualization"
-          />
+          <AppHeader />
           <div
             id="page-content"
             tabIndex={-1}
@@ -179,23 +176,24 @@ export function SatelliteDemoPage() {
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[#fafaf8]">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="bg-background min-h-screen"
+    >
       <div className="site-shell flex flex-col gap-4">
-        <AppHeader
-          title="Satellite playground"
-          subtitle="Explore orbital visualizations"
-        />
+        <AppHeader />
         <div
           id="page-content"
           tabIndex={-1}
-          className="flex flex-wrap items-end justify-between gap-4 py-6"
+          className="flex flex-wrap items-end justify-between gap-4 pt-10 pb-8 sm:pt-14"
         >
           <div>
-            <p className="section-kicker mb-3">Orbital playground</p>
-            <h1 className="section-title text-slate-950">
+            <p className="section-kicker">Orbital playground</p>
+            <h1 className="section-title mt-4 text-slate-950">
               Satellite orbit playground.
             </h1>
-            <p className="mt-3 max-w-xl text-sm text-slate-600">
+            <p className="mt-4 max-w-2xl text-[15px] leading-7 text-slate-600">
               Tune inclination, animation, labels, and styling on a live globe —
               then copy the composed code.
             </p>
@@ -227,7 +225,7 @@ export function SatelliteDemoPage() {
           <div className="flex w-full min-w-0 flex-col gap-4 lg:flex-1">
             {mapPreview}
 
-            <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+            <div className="code-surface overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
               <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-2.5">
                 <span className="font-mono text-[10px] tracking-widest text-slate-400">
                   GENERATED CODE

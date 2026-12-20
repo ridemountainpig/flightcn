@@ -20,7 +20,7 @@ export const metadata: Metadata = buildPageMetadata({
     "maplibre flight route",
   ],
   ogImage: {
-    url: "/playground/opengraph-image",
+    url: "/og/playground.png",
     alt: "flightcn playground — compose flight visualizations",
   },
 });

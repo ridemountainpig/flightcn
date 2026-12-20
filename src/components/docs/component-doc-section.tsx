@@ -44,7 +44,11 @@ import {
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
 } from "./component-docs-helpers";
-import { type ComponentDoc } from "./component-docs-config";
+import {
+  componentDocs,
+  satelliteComponentDocs,
+  type ComponentDoc,
+} from "./component-docs-config";
 import { DocsMapMountWhenVisible } from "./docs-map-mount-when-visible";
 import { PropsTable, type ControlConfig, type ControlMap } from "./props-table";
 import {
@@ -384,15 +388,15 @@ function DocSectionShell({
       id={component.id}
       className="min-w-0 scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
     >
-      <p className="section-kicker">Component</p>
-      <h2 className="mt-3 font-mono text-xl font-medium tracking-tight text-slate-950 sm:text-2xl">
+      <ChapterEyebrow id={component.id} />
+      <h2 className="mt-3 text-2xl font-semibold tracking-[-0.035em] text-slate-950 sm:text-[28px]">
         {component.name}
       </h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">
         {component.description}
       </p>
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-[#ececeb]">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
         <DocsMapMountWhenVisible>
           <Map
             className="h-80 w-full sm:h-96"
@@ -411,7 +415,7 @@ function DocSectionShell({
         </DocsMapMountWhenVisible>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl bg-slate-950 text-slate-100">
+      <div className="code-surface mt-4 overflow-hidden rounded-xl bg-slate-950 text-slate-100">
         <div className="flex items-center justify-between border-b border-white/10 px-4 font-mono text-[10px] text-slate-300">
           <span>USAGE · TSX</span>
           <CopyButton
@@ -855,8 +859,16 @@ function SatelliteOrbitsDocSection({ component }: { component: ComponentDoc }) {
 }
 
 function FlightTrackerDocSection({ component }: { component: ComponentDoc }) {
-  const [tracker, setTracker] = useState<FlightTrackerPlayground>(
+  const [rawTracker, setTracker] = useState<FlightTrackerPlayground>(
     DEFAULT_FLIGHT_TRACKER,
+  );
+  // Until someone picks a colour, ink the flown segment for the site theme
+  // so it stays visible on the dark basemap.
+  const [customCompleted, setCustomCompleted] = useState<string | null>(null);
+  const themeColor = useThemeAwareRouteColor();
+  const tracker = useMemo(
+    () => ({ ...rawTracker, completedColor: customCompleted ?? themeColor }),
+    [rawTracker, customCompleted, themeColor],
   );
   const previewArgs = useMemo<ComponentPreviewArgs>(
     () => ({ id: "flight-tracker", tracker }),
@@ -878,8 +890,7 @@ function FlightTrackerDocSection({ component }: { component: ComponentDoc }) {
       completedColor: {
         kind: "color",
         value: tracker.completedColor,
-        onChange: (value) =>
-          setTracker((prev) => ({ ...prev, completedColor: value })),
+        onChange: (value) => setCustomCompleted(value),
       },
       remainingColor: {
         kind: "color",
@@ -2054,4 +2065,23 @@ export function ComponentDocSection({
     case "satellite-orbits":
       return <SatelliteOrbitsDocSection component={component} />;
   }
+}
+
+/** "03 / 19 · Flight": the launch video's chapter line for a docs section. */
+function ChapterEyebrow({ id }: { id: string }) {
+  const satellite = satelliteComponentDocs.some((doc) => doc.id === id);
+  const list = satellite ? satelliteComponentDocs : componentDocs;
+  const index = list.findIndex((doc) => doc.id === id);
+  if (index < 0) return <p className="section-kicker">Component</p>;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <p className="flex items-center gap-3 font-mono text-[11px] tracking-[0.18em] text-slate-500 uppercase">
+      <span className="text-orange-700">{pad(index + 1)}</span>
+      <span>/ {pad(list.length)}</span>
+      <span aria-hidden="true">·</span>
+      <span className="text-orange-700">
+        {satellite ? "Satellite" : "Flight"} component
+      </span>
+    </p>
+  );
 }

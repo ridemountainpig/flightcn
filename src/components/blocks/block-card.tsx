@@ -56,13 +56,17 @@ export function BlockCard({ block }: { block: BlockConfig }) {
     <section
       id={block.id}
       aria-label={block.title}
-      className="min-w-0 scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
+      className="min-w-0 scroll-mt-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <p className="section-kicker">{block.category} block</p>
-          <h2 className="mt-3 font-mono text-xl font-medium tracking-tight text-slate-950 sm:text-2xl">
-            {block.title}
+          <p className="font-mono text-[10px] tracking-[0.15em] text-slate-500 uppercase">
+            {block.category} block
+          </p>
+          <h2 className="mt-2 text-xl font-medium tracking-[-0.03em] text-slate-950 sm:text-2xl">
+            <a href={`#${block.id}`} className="hover:text-orange-700">
+              {block.title}
+            </a>
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
             {block.description}
@@ -71,7 +75,7 @@ export function BlockCard({ block }: { block: BlockConfig }) {
         <div
           role="group"
           aria-label={`${block.title} view`}
-          className="flex shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+          className="flex shrink-0 gap-1 rounded-lg bg-slate-200/60 p-1"
         >
           {TABS.map((name) => (
             <button
@@ -82,7 +86,7 @@ export function BlockCard({ block }: { block: BlockConfig }) {
               className={cn(
                 "pressable rounded-md px-3.5 py-1.5 text-xs font-medium",
                 tab === name
-                  ? "bg-slate-950 text-white"
+                  ? "bg-white text-slate-950 shadow-sm"
                   : "text-slate-600 hover:text-slate-950",
               )}
             >
@@ -94,17 +98,17 @@ export function BlockCard({ block }: { block: BlockConfig }) {
 
       {/* On phones the preview, code, and install rows bleed 8px into the
           card padding so the maps get more usable width. */}
-      <div className="-mx-2 mt-4 sm:mx-0">
+      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgb(14_20_32/0.04),0_24px_48px_-24px_rgb(14_20_32/0.18)]">
         {/* While the Code tab is open (or the block scrolls far away) the
             map unmounts via DocsMapMountWhenVisible, releasing its WebGL
             context — browsers cap live contexts per page. */}
         <div hidden={tab !== "Preview"}>
-          <DocsMapMountWhenVisible placeholderClassName="flex min-h-[480px] w-full items-center justify-center rounded-2xl bg-[#d9d8d6] text-sm text-slate-500">
+          <DocsMapMountWhenVisible placeholderClassName="flex min-h-[480px] w-full items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-500">
             <BlockComponent />
           </DocsMapMountWhenVisible>
         </div>
         <div hidden={tab !== "Code"}>
-          <div className="overflow-hidden rounded-2xl bg-slate-950 text-slate-100">
+          <div className="code-surface overflow-hidden rounded-xl bg-slate-950 text-slate-100">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 font-mono text-[10px] text-slate-300">
               {files && files.length > 1 ? (
                 <div
@@ -152,10 +156,7 @@ export function BlockCard({ block }: { block: BlockConfig }) {
         </div>
       </div>
 
-      <InstallCommandCopy
-        item={block.installItem}
-        className="-mx-2 mt-4 bg-slate-50 sm:mx-0"
-      />
+      <InstallCommandCopy item={block.installItem} className="mt-3" />
     </section>
   );
 }
