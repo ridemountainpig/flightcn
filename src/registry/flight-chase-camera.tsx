@@ -226,6 +226,27 @@ function groundDistanceForScreenOffset(
  * that offset covers in perspective, then one measured correction absorbs
  * the globe's curvature.
  */
+function readView(map: ChaseMap): CameraState {
+  const center = map.getCenter();
+  return {
+    center: [center.lng, center.lat],
+    zoom: map.getZoom(),
+    bearing: map.getBearing(),
+    pitch: map.getPitch(),
+  };
+}
+
+function viewMatches(map: ChaseMap, view: CameraState) {
+  const now = readView(map);
+  return (
+    Math.abs(angleDelta(view.center[0], now.center[0])) < 1e-7 &&
+    Math.abs(view.center[1] - now.center[1]) < 1e-7 &&
+    Math.abs(view.zoom - now.zoom) < 1e-5 &&
+    Math.abs(angleDelta(view.bearing, now.bearing)) < 1e-4 &&
+    Math.abs(view.pitch - now.pitch) < 1e-4
+  );
+}
+
 function placeOnScreen(map: ChaseMap, point: Coordinates, offset: number) {
   const height = map.getCanvas().clientHeight;
   if (height <= 0) return;
@@ -735,7 +756,14 @@ function FlightChaseCamera({
     let lastZoom: number | null = null;
     let lastTime: number | null = null;
     let applied:
-      | (CameraState & { offset: number; width: number; height: number })
+      | (CameraState & {
+          offset: number;
+          width: number;
+          height: number;
+          // The map's real view after the offset correction, to notice a
+          // host moving the camera (e.g. a controlled viewport).
+          view: CameraState;
+        })
       | null = null;
     let frame = 0;
 
@@ -785,8 +813,26 @@ function FlightChaseCamera({
         if (smoothingRef.current <= 0) {
           camera.center = [...goal.position];
         } else {
-          // Start from the current view's centre; the camera glides over.
-          camera.center = [startCenter.lng, startCenter.lat];
+          // Start from what sits at the aircraft's screen offset now (not
+          // the map centre, which already includes the offset), so re-locking
+          // a settled shot does not jump; the camera glides over from there.
+          const canvas = map.getCanvas();
+          let lookAt: Coordinates = [startCenter.lng, startCenter.lat];
+          if (currentShot.offset !== 0 && canvas.clientHeight > 0) {
+            try {
+              const point = map.unproject([
+                canvas.clientWidth / 2,
+                canvas.clientHeight / 2 +
+                  currentShot.offset * canvas.clientHeight,
+              ]);
+              if (Number.isFinite(point.lng) && Number.isFinite(point.lat)) {
+                lookAt = [point.lng, point.lat];
+              }
+            } catch {
+              // Off the globe: fall back to the map centre.
+            }
+          }
+          camera.center = lookAt;
         }
       }
 
@@ -823,21 +869,12 @@ function FlightChaseCamera({
         Math.abs(applied.pitch - camera.pitch) < 1e-4 &&
         applied.offset === currentShot.offset &&
         applied.width === canvas.clientWidth &&
-        applied.height === canvas.clientHeight
+        applied.height === canvas.clientHeight &&
+        viewMatches(map, applied.view)
       ) {
         lastZoom = map.getZoom();
         return;
       }
-      applied = {
-        center: [...camera.center],
-        zoom: camera.zoom,
-        bearing: camera.bearing,
-        pitch: camera.pitch,
-        offset: currentShot.offset,
-        width: canvas.clientWidth,
-        height: canvas.clientHeight,
-      };
-
       map.jumpTo({
         center: camera.center,
         zoom: camera.zoom,
@@ -853,6 +890,16 @@ function FlightChaseCamera({
         placeOnScreen(map, camera.center, currentShot.offset);
       }
 
+      applied = {
+        center: [...camera.center],
+        zoom: camera.zoom,
+        bearing: camera.bearing,
+        pitch: camera.pitch,
+        offset: currentShot.offset,
+        width: canvas.clientWidth,
+        height: canvas.clientHeight,
+        view: readView(map),
+      };
       lastZoom = map.getZoom();
     };
 

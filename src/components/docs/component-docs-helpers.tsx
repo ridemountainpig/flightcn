@@ -784,7 +784,7 @@ export function buildSnippet(args: ComponentPreviewArgs): string {
     from="${from}"
     to="${to}"
     progress={progress}
-    mode="${mode}"
+    defaultMode="${mode}"
     orbitSpeed={${orbitSpeed}}
     smoothing={${smoothing}}
     showControls={${showControls}}
