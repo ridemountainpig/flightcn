@@ -53,14 +53,14 @@ export function AppHeader({ className }: { className?: string }) {
           <Link
             href="/"
             aria-label="Go to homepage"
-            className="pressable group flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white sm:size-9"
+            className="pressable group flex size-10 shrink-0 items-center justify-center rounded-[10px] sm:size-9 dark:ring-1 dark:ring-white/15"
           >
             <Image
               src="/flightcn-icon.svg"
               alt="flightcn icon"
               width={24}
               height={24}
-              className="app-logo-plane h-5 w-5 shrink-0 object-contain sm:h-7 sm:w-7"
+              className="app-logo-plane size-full shrink-0 object-contain"
             />
           </Link>
           <Link
