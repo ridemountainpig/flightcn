@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from "react";
 
+import type * as MapLibreGL from "maplibre-gl";
+
 import { useMap } from "@/components/ui/map";
 import { cn } from "@/lib/utils";
 
@@ -224,11 +226,7 @@ function groundDistanceForScreenOffset(
  * that offset covers in perspective, then one measured correction absorbs
  * the globe's curvature.
  */
-function placeOnScreen(
-  map: NonNullable<ReturnType<typeof useMap>["map"]>,
-  point: Coordinates,
-  offset: number,
-) {
+function placeOnScreen(map: ChaseMap, point: Coordinates, offset: number) {
   const height = map.getCanvas().clientHeight;
   if (height <= 0) return;
   const goalY = height / 2 + offset * height;
@@ -262,6 +260,144 @@ function placeOnScreen(
     if (!Number.isFinite(error) || Math.abs(error) < 0.5) return;
     screenOffset += error;
   }
+}
+
+type ChaseMap = NonNullable<ReturnType<typeof useMap>["map"]>;
+type TileZoomFunction = NonNullable<MapLibreGL.Source["calculateTileZoom"]>;
+
+/** MapLibre's default tile level-of-detail parameters. */
+const DEFAULT_MAX_ZOOM_LEVELS_ON_SCREEN = 9.314;
+const DEFAULT_TILE_COUNT_MAX_MIN_RATIO = 3;
+
+/**
+ * Works around a MapLibre globe bug that freezes the page when a tilted
+ * camera follows a flight across the antimeridian (TPE → SFO, SYD → SCL).
+ *
+ * When the map centre and the point under the camera sit on opposite sides
+ * of ±180°, MapLibre measures the camera-to-centre distance the long way
+ * round the world (about 1 world instead of a few hundredths). The tile
+ * level of detail scales with that distance, so every visible tile asks
+ * for ~5 more zoom levels and thousands of tiles load at once.
+ *
+ * Every source gets a tile-zoom function that replaces an impossible
+ * camera-to-centre distance with the real one (straight down to the ground
+ * is `distanceToTileZ`; along the tilted view ray it is that over
+ * cos(pitch)) and otherwise defers to MapLibre's own function.
+ */
+function useAntimeridianTileFix(map: ChaseMap | null) {
+  useEffect(() => {
+    if (!map || typeof map.setSourceTileLodParams !== "function") return;
+    const patched = new Map<
+      string,
+      { source: MapLibreGL.Source; original: TileZoomFunction | undefined }
+    >();
+
+    const patchSource = (id: string) => {
+      const source = map.getSource(id);
+      if (!source || patched.get(id)?.source === source) return;
+      const original = source.calculateTileZoom;
+      if (!original) {
+        // Materialise MapLibre's default so there is something to wrap.
+        map.setSourceTileLodParams(
+          DEFAULT_MAX_ZOOM_LEVELS_ON_SCREEN,
+          DEFAULT_TILE_COUNT_MAX_MIN_RATIO,
+          id,
+        );
+      }
+      const base = source.calculateTileZoom;
+      if (!base) return;
+      source.calculateTileZoom = (
+        requestedCenterZoom,
+        distanceToTile2D,
+        distanceToTileZ,
+        distanceToCenter3D,
+        cameraVerticalFOV,
+      ) => {
+        const expected =
+          distanceToTileZ / Math.max(Math.cos(map.getPitch() * DEG), 1e-3);
+        return base(
+          requestedCenterZoom,
+          distanceToTile2D,
+          distanceToTileZ,
+          distanceToCenter3D > expected * 2 ? expected : distanceToCenter3D,
+          cameraVerticalFOV,
+        );
+      };
+      patched.set(id, { source, original });
+    };
+
+    const patchAll = () => {
+      const style = map.getStyle();
+      if (!style) return;
+      for (const id of Object.keys(style.sources)) patchSource(id);
+    };
+    const onSourceData = (event: MapLibreGL.MapSourceDataEvent) => {
+      if (event.sourceId && !patched.has(event.sourceId)) {
+        patchSource(event.sourceId);
+      }
+    };
+
+    if (map.isStyleLoaded()) patchAll();
+    map.on("styledata", patchAll);
+    map.on("sourcedata", onSourceData);
+    return () => {
+      map.off("styledata", patchAll);
+      map.off("sourcedata", onSourceData);
+      for (const { source, original } of patched.values()) {
+        source.calculateTileZoom = original;
+      }
+    };
+  }, [map]);
+}
+
+/**
+ * Below this zoom MapLibre's globe covers the screen with one tile zoom
+ * level (it switches to distance-based detail above zoom 5), so the
+ * antimeridian bug below can't inflate the background layer, which no
+ * source-level fix reaches.
+ */
+const SEAM_SAFE_ZOOM = 4.98;
+
+/**
+ * Whether the antimeridian lies between the point under the camera and the
+ * map centre, with a margin either side. The camera-to-centre distance is
+ * measured as it will be at SEAM_SAFE_ZOOM (it grows as the camera zooms
+ * out), and the margin is that distance again, so the camera has eased out
+ * of the affected zooms before the seam gets between the two.
+ */
+function viewNearsAntimeridian(map: ChaseMap) {
+  const pitch = map.getPitch();
+  if (pitch < 1) return false;
+  const canvas = map.getCanvas();
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (width <= 0 || height <= 0) return false;
+  const fov =
+    typeof map.getVerticalFieldOfView === "function"
+      ? map.getVerticalFieldOfView()
+      : 36.87;
+  const cameraToCenter = height / 2 / Math.tan((fov * DEG) / 2);
+  let below: { lng: number };
+  try {
+    // The same screen point MapLibre uses for the camera's ground position.
+    below = map.unproject([
+      width / 2,
+      height / 2 + Math.tan(pitch * DEG) * cameraToCenter,
+    ]);
+  } catch {
+    return false;
+  }
+  if (!Number.isFinite(below.lng)) return false;
+  const centerLng = map.getCenter().lng;
+  const span =
+    angleDelta(below.lng, centerLng) *
+    Math.max(1, 2 ** (map.getZoom() - SEAM_SAFE_ZOOM));
+  const start = centerLng - span * 2;
+  const end = centerLng + span;
+  return (
+    Math.floor((Math.min(start, end) + 180) / 360) !==
+    Math.floor((Math.max(start, end) + 180) / 360)
+  );
 }
 
 type CameraState = {
@@ -392,6 +528,7 @@ function FlightChaseCamera({
 }: FlightChaseCameraProps) {
   const { map, isLoaded } = useMap();
   const reducedMotion = usePrefersReducedMotion();
+  useAntimeridianTileFix(map);
   const [mode, setMode] = useControllableState(
     modeProp,
     defaultMode,
@@ -629,10 +766,17 @@ function FlightChaseCamera({
         modeRef.current === "orbit"
           ? goal.heading + orbitAngleRef.current
           : goal.heading;
-      const goalZoom = Math.min(
+      let seamClamp = false;
+      let goalZoom = Math.min(
         map.getMaxZoom(),
         Math.max(map.getMinZoom(), currentShot.zoom + zoomAdjustRef.current),
       );
+      // Near the antimeridian, stay below the zoom where MapLibre's globe
+      // starts varying tile detail with distance (see useAntimeridianTileFix).
+      if (goalZoom > SEAM_SAFE_ZOOM && viewNearsAntimeridian(map)) {
+        goalZoom = Math.max(map.getMinZoom(), SEAM_SAFE_ZOOM);
+        seamClamp = true;
+      }
 
       if (!initialised) {
         initialised = true;
@@ -654,7 +798,12 @@ function FlightChaseCamera({
         normalizeLongitude(camera.center[0] + (goalLng - camera.center[0]) * k),
         camera.center[1] + (goal.position[1] - camera.center[1]) * k,
       ];
-      camera.zoom += (goalZoom - camera.zoom) * k;
+      // Zoom out of the seam's danger zone three times faster than usual.
+      const zoomK =
+        seamClamp && goalZoom < camera.zoom && tau > 0
+          ? 1 - Math.exp(-dt / (tau / 3))
+          : k;
+      camera.zoom += (goalZoom - camera.zoom) * zoomK;
       camera.pitch += (currentShot.pitch - camera.pitch) * k;
       camera.bearing = normalizeDegrees(
         camera.bearing + angleDelta(camera.bearing, goalBearing) * k,
