@@ -3513,6 +3513,391 @@ function JetStreamLayer({
   return null;
 }
 
+/**
+ * NASA's VIIRS Black Marble city lights from the GIBS tile service: public,
+ * keyless, CORS-enabled Web Mercator tiles. Please credit NASA Earth
+ * Observatory / GIBS when you use them.
+ */
+export const NIGHT_LIGHTS_TILES =
+  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png";
+
+export type NightLightsLayerProps = {
+  /**
+   * Moment to draw: a Date, ISO string, or Unix milliseconds. When omitted,
+   * the layer follows the current time and refreshes every `refreshInterval`.
+   */
+  time?: SunTime;
+  /** Optional unique identifier for this layer */
+  id?: string;
+  /**
+   * Night-lights tile URL template with {z}, {x} and {y}, in Web Mercator.
+   * The server must send CORS headers so the tiles can be read.
+   * Default: NASA's VIIRS Black Marble on GIBS.
+   */
+  tiles?: string;
+  /**
+   * Tile zoom the lights are read at: 1 to 4. Each step doubles the
+   * sharpness and quadruples the tiles fetched (default: 3, 64 tiles).
+   */
+  detail?: number;
+  /** Color of the lights (default: "#ffd27a", a sodium-lamp amber) */
+  color?: string;
+  /** Opacity of the brightest lights, from 0 to 1 (default: 0.95) */
+  opacity?: number;
+  /**
+   * Brightness, from 0 to 1, below which a pixel of the imagery counts as
+   * dark ground rather than light (default: 0.18).
+   */
+  threshold?: number;
+  /**
+   * Fade the lights in through civil and nautical twilight (default: true).
+   * When false, they switch on at sunset.
+   */
+  twilight?: boolean;
+  /** Refresh interval in ms when `time` is omitted (default: 60000) */
+  refreshInterval?: number;
+  /** Called once the imagery is loaded and the first frame is drawn */
+  onLoad?: () => void;
+  /** Called when none of the tiles can be loaded */
+  onError?: (error: Error) => void;
+};
+
+const DEG_TO_RAD = Math.PI / 180;
+/** Web Mercator's latitude limit, where the tile pyramid ends. */
+const MERCATOR_LIMIT = 85.05112878;
+/** Sine of the sun elevation (-9°) at which the lights are fully on. */
+const LIGHTS_FULL_SINE = Math.sin(-9 * DEG_TO_RAD);
+/** Sine of the standard sunset elevation (-0.833°). */
+const SUNSET_SINE = Math.sin(-0.833 * DEG_TO_RAD);
+
+type NightLightsImagery = {
+  size: number;
+  /** Pixel index of each lit pixel */
+  index: Uint32Array;
+  /** Row and column of each lit pixel */
+  row: Uint16Array;
+  column: Uint16Array;
+  /** Brightness of each lit pixel, from 0 to 1 */
+  strength: Float32Array;
+  /** Per row: sine and cosine of the latitude */
+  sinLatitude: Float64Array;
+  cosLatitude: Float64Array;
+  /** Per column: longitude in degrees */
+  longitude: Float64Array;
+};
+
+function loadTileImage(url: string, signal: AbortSignal) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.decoding = "async";
+    const abort = () => {
+      image.src = "";
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    image.onload = () => {
+      signal.removeEventListener("abort", abort);
+      resolve(image);
+    };
+    image.onerror = () => {
+      signal.removeEventListener("abort", abort);
+      reject(new Error(`Could not load night-lights tile ${url}`));
+    };
+    image.src = url;
+  });
+}
+
+/**
+ * Fetch the world at one tile zoom, stitch it into a Mercator image and keep
+ * only the pixels bright enough to be lights. Night-lights imagery is mostly
+ * dark, so later frames only touch a few percent of the pixels.
+ */
+async function loadNightLightsImagery(
+  template: string,
+  zoom: number,
+  threshold: number,
+  signal: AbortSignal,
+): Promise<NightLightsImagery> {
+  const count = 2 ** zoom;
+  const size = count * 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("Canvas 2D is not available");
+
+  const jobs: Promise<boolean>[] = [];
+  for (let y = 0; y < count; y += 1) {
+    for (let x = 0; x < count; x += 1) {
+      const url = template
+        .replace("{z}", String(zoom))
+        .replace("{x}", String(x))
+        .replace("{y}", String(y));
+      jobs.push(
+        loadTileImage(url, signal).then(
+          (image) => {
+            context.drawImage(image, x * 256, y * 256, 256, 256);
+            return true;
+          },
+          (error: unknown) => {
+            if (signal.aborted) throw error;
+            return false;
+          },
+        ),
+      );
+    }
+  }
+  const loaded = await Promise.all(jobs);
+  if (!loaded.some(Boolean)) {
+    throw new Error(`Could not load any night-lights tiles from ${template}`);
+  }
+
+  const pixels = context.getImageData(0, 0, size, size).data;
+  const floor = clamp(threshold, 0, 0.99);
+  const index: number[] = [];
+  const strength: number[] = [];
+  for (let offset = 0, pixel = 0; offset < pixels.length; offset += 4) {
+    const luminance =
+      (0.2126 * pixels[offset] +
+        0.7152 * pixels[offset + 1] +
+        0.0722 * pixels[offset + 2]) /
+      255;
+    if (luminance > floor && pixels[offset + 3] > 0) {
+      index.push(pixel);
+      // A gentle curve keeps suburbs visible next to bright city centers.
+      strength.push(Math.pow((luminance - floor) / (1 - floor), 0.75));
+    }
+    pixel += 1;
+  }
+
+  const row = new Uint16Array(index.length);
+  const column = new Uint16Array(index.length);
+  for (let i = 0; i < index.length; i += 1) {
+    row[i] = Math.floor(index[i] / size);
+    column[i] = index[i] - row[i] * size;
+  }
+  const sinLatitude = new Float64Array(size);
+  const cosLatitude = new Float64Array(size);
+  const longitude = new Float64Array(size);
+  for (let i = 0; i < size; i += 1) {
+    const latitude = inverseMercatorY(Math.PI * (1 - (2 * (i + 0.5)) / size));
+    sinLatitude[i] = Math.sin(latitude * DEG_TO_RAD);
+    cosLatitude[i] = Math.cos(latitude * DEG_TO_RAD);
+    longitude[i] = -180 + ((i + 0.5) / size) * 360;
+  }
+  return {
+    size,
+    index: Uint32Array.from(index),
+    row,
+    column,
+    strength: Float32Array.from(strength),
+    sinLatitude,
+    cosLatitude,
+    longitude,
+  };
+}
+
+/** Paint the lights that are in the dark at `timestamp` into `image`. */
+function paintNightLights(
+  image: ImageData,
+  imagery: NightLightsImagery,
+  timestamp: number,
+  { rgb, twilight }: { rgb: [number, number, number]; twilight: boolean },
+) {
+  const data = image.data;
+  data.fill(0);
+  const subsolar = getSubsolarPoint(timestamp);
+  const sinDeclination = Math.sin(subsolar.latitude * DEG_TO_RAD);
+  const cosDeclination = Math.cos(subsolar.latitude * DEG_TO_RAD);
+  const cosHourAngle = new Float64Array(imagery.size);
+  for (let i = 0; i < imagery.size; i += 1) {
+    cosHourAngle[i] = Math.cos(
+      (imagery.longitude[i] - subsolar.longitude) * DEG_TO_RAD,
+    );
+  }
+  const [red, green, blue] = rgb;
+  for (let i = 0; i < imagery.index.length; i += 1) {
+    const row = imagery.row[i];
+    const sunSine =
+      imagery.sinLatitude[row] * sinDeclination +
+      imagery.cosLatitude[row] *
+        cosDeclination *
+        cosHourAngle[imagery.column[i]];
+    let night: number;
+    if (twilight) {
+      const t = clamp(sunSine / LIGHTS_FULL_SINE);
+      night = t * t * (3 - 2 * t);
+    } else {
+      night = sunSine < SUNSET_SINE ? 1 : 0;
+    }
+    if (night <= 0) continue;
+    const offset = imagery.index[i] * 4;
+    data[offset] = red;
+    data[offset + 1] = green;
+    data[offset + 2] = blue;
+    data[offset + 3] = Math.round(255 * imagery.strength[i] * night);
+  }
+}
+
+/**
+ * City lights on the night side of the Earth: NASA's Black Marble imagery,
+ * lit wherever the sun is down at `time` and faded through twilight. Pair it
+ * with DayNightTerminator, rendered first, so the lights glow on the shade.
+ */
+function NightLightsLayer({
+  time,
+  id: propId,
+  tiles = NIGHT_LIGHTS_TILES,
+  detail = 3,
+  color = "#ffd27a",
+  opacity = 0.95,
+  threshold = 0.18,
+  twilight = true,
+  refreshInterval = 60_000,
+  onLoad,
+  onError,
+}: NightLightsLayerProps) {
+  const { map, isLoaded } = useMap();
+  const autoId = useId();
+  const id = propId ?? autoId;
+  const sourceId = `night-lights-source-${id}`;
+  const layerId = `night-lights-${id}`;
+  const now = useCurrentTime(time === undefined, refreshInterval);
+  const zoom = Math.round(clamp(detail, 1, 4));
+
+  let timestamp = now;
+  if (time !== undefined) {
+    timestamp =
+      time instanceof Date ? time.getTime() : new Date(time).getTime();
+  }
+  const validTime = !Number.isNaN(timestamp);
+  if (!validTime) console.warn(`NightLightsLayer: invalid time "${time}"`);
+
+  const [imagery, setImagery] = useState<NightLightsImagery | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const imageRef = useRef<ImageData | null>(null);
+  const onLoadRef = useRef(onLoad);
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    onLoadRef.current = onLoad;
+    onErrorRef.current = onError;
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadNightLightsImagery(tiles, zoom, threshold, controller.signal)
+      .then(setImagery)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const resolved =
+          error instanceof Error ? error : new Error(String(error));
+        if (onErrorRef.current) onErrorRef.current(resolved);
+        else console.warn("NightLightsLayer:", resolved);
+      });
+    return () => controller.abort();
+  }, [tiles, zoom, threshold]);
+
+  // Add the layer at mount, before the imagery arrives, so that it sits
+  // under any route added after this component.
+  useEffect(() => {
+    if (!map || !isLoaded || map.getSource(sourceId)) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    canvasRef.current = canvas;
+    map.addSource(sourceId, {
+      type: "canvas",
+      canvas,
+      animate: false,
+      coordinates: [
+        [-180, MERCATOR_LIMIT],
+        [180, MERCATOR_LIMIT],
+        [180, -MERCATOR_LIMIT],
+        [-180, -MERCATOR_LIMIT],
+      ],
+    });
+    map.addLayer({
+      id: layerId,
+      type: "raster",
+      source: sourceId,
+      paint: {
+        "raster-opacity": clamp(opacity),
+        "raster-fade-duration": 0,
+        "raster-resampling": "linear",
+      },
+    });
+    return () => {
+      canvasRef.current = null;
+      try {
+        if (map.getLayer(layerId)) map.removeLayer(layerId);
+        if (map.getSource(sourceId)) map.removeSource(sourceId);
+      } catch {
+        // The map or its style may already be disposed.
+      }
+    };
+    // Opacity is updated below without remounting.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, isLoaded, sourceId, layerId]);
+
+  useEffect(() => {
+    if (!map || !isLoaded || !map.getLayer(layerId)) return;
+    map.setPaintProperty(layerId, "raster-opacity", clamp(opacity));
+  }, [map, isLoaded, layerId, opacity]);
+
+  const loadedRef = useRef(false);
+  const colorKey = color;
+  useEffect(() => {
+    if (!map || !isLoaded || !imagery || !validTime) return;
+    const canvas = canvasRef.current;
+    const source = map.getSource(sourceId) as
+      | MapLibreGL.CanvasSource
+      | undefined;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context || !source) return;
+    // Paint on the next frame, so a fast-moving clock costs one paint per
+    // frame at most.
+    const frame = requestAnimationFrame(() => {
+      if (canvas.width !== imagery.size) {
+        canvas.width = imagery.size;
+        canvas.height = imagery.size;
+      }
+      if (imageRef.current?.width !== imagery.size) {
+        imageRef.current = context.createImageData(imagery.size, imagery.size);
+      }
+      const image = imageRef.current;
+      paintNightLights(image, imagery, timestamp, {
+        rgb: parseHexColor(colorKey),
+        twilight,
+      });
+      context.putImageData(image, 0, 0);
+      // A paused canvas source only re-uploads while playing: play for the
+      // next render, then pause again.
+      source.play();
+      map.once("render", () => {
+        if (map.getSource(sourceId) === source) source.pause();
+      });
+      map.triggerRepaint();
+      if (!loadedRef.current) {
+        loadedRef.current = true;
+        onLoadRef.current?.();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    map,
+    isLoaded,
+    imagery,
+    sourceId,
+    timestamp,
+    validTime,
+    colorKey,
+    twilight,
+  ]);
+
+  return null;
+}
+
 export {
   FlightTracker,
   FlightRouteLabel,
@@ -3530,4 +3915,5 @@ export {
   FlightFlow,
   DayNightTerminator,
   JetStreamLayer,
+  NightLightsLayer,
 };

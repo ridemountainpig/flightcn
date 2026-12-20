@@ -8,6 +8,7 @@ import { JetStreamFlightDemo } from "@/components/recipes/demos/jet-stream-fligh
 import { WindowViewGuideDemo } from "@/components/recipes/demos/window-view-guide-demo";
 import { EtopsDiversionDemo } from "@/components/recipes/demos/etops-diversion-demo";
 import { TimeZoneFlightDemo } from "@/components/recipes/demos/time-zone-flight-demo";
+import { NightLightsFlightDemo } from "@/components/recipes/demos/night-lights-flight-demo";
 
 export type RecipeStep = {
   title: string;
@@ -1420,6 +1421,161 @@ export function FlightTimeZoneMap() {
           setProgress(Number(event.target.value) / 1000);
         }}
       />
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "night-lights-flight-map",
+    title: "Light Up Cities on the Night Side of a React Flight Map",
+    navTitle: "Night Lights Flight Map",
+    description:
+      "Turn on the world's city lights wherever the sun has set with NightLightsLayer, on top of the DayNightTerminator shade, and watch a night flight cross lit coastlines and dark oceans.",
+    intro:
+      "A night flight is a trip over the lights of cities. NightLightsLayer reads NASA's Black Marble imagery of the Earth at night — public tiles with no API key — and lights each pixel only where the sun is below the horizon at the moment you give it, fading the lights in through dusk. Stack it on DayNightTerminator and drive both from the flight's clock: cities switch on as the terminator sweeps west and switch off at dawn under the aircraft.",
+    keywords: [
+      "night lights map react",
+      "city lights at night maplibre",
+      "nasa black marble react",
+      "day night map city lights",
+      "night flight map",
+    ],
+    components: [
+      { name: "NightLightsLayer", href: "/docs/flight#night-lights-layer" },
+      { name: "DayNightTerminator", href: "/docs/flight#day-night-terminator" },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: NightLightsFlightDemo,
+    demoNote:
+      "Scrub the flight and watch the lights follow the night: cities light up at dusk and fade out at dawn. Lights: NASA Black Marble via GIBS. Schedules are illustrative.",
+    steps: [
+      {
+        title: "Light up the night side",
+        body: "Render DayNightTerminator first and NightLightsLayer after it, so the lights glow on top of the shade. A darker shade makes the lights stand out on a light basemap.\n\nOn its first render NightLightsLayer fetches the world at one tile zoom (64 tiles by default) and keeps only the pixels bright enough to be lights. Leave time out and it follows the current time, refreshing every minute, like the terminator.",
+        code: `import { Map } from "@/components/ui/map";
+import { DayNightTerminator, NightLightsLayer } from "@/components/ui/flight";
+
+export function WorldAtNight() {
+  return (
+    <Map center={[60, 30]} zoom={1.4} renderWorldCopies>
+      {/* No time prop: both follow the current time */}
+      <DayNightTerminator opacity={0.6} showSun={false} />
+      <NightLightsLayer />
+    </Map>
+  );
+}`,
+      },
+      {
+        title: "Fly through the night",
+        body: "Give the terminator, the lights and the route's animation the same clock. All three use the same sun model, so the lights under the aircraft go out exactly where the route's sunrise marker sits.\n\nThe layer repaints at most once per animation frame, and only touches the lit pixels, so it keeps up with a scrubbed or playing timeline.",
+        code: `const departure = new Date("2026-12-17T21:10:00Z").getTime();
+const durationMinutes = 770;
+const [progress, setProgress] = useState(0.3);
+const time = departure + progress * durationMinutes * 60_000;
+
+<Map center={[60, 35]} zoom={1.6} renderWorldCopies>
+  <DayNightTerminator time={time} opacity={0.6} showSun={false} />
+  <NightLightsLayer time={time} />
+  <FlightRoute
+    from="LHR"
+    to="SIN"
+    animate={{ progress }}
+    sunEvents={{ departure, durationMinutes }}
+  />
+</Map>`,
+      },
+      {
+        title: "Tune the lights or bring your own tiles",
+        body: "color sets the tint of the lights and opacity their strength. threshold decides how bright a pixel of the imagery must be to count as a light rather than dark ground; raise it for fewer, brighter cities. detail is the tile zoom the imagery is read at, from 1 to 4: each step is twice as sharp and four times the tiles.\n\nThe default tiles are NASA's VIIRS Black Marble from GIBS, exported as NIGHT_LIGHTS_TILES; credit NASA when you show them. Any Web Mercator night-lights tiles work through tiles, as long as the server sends CORS headers, because the layer reads their pixels. twilight={false} switches the lights on at sunset instead of fading them in.",
+        code: `<NightLightsLayer
+  time={time}
+  color="#a5f3fc"
+  opacity={0.8}
+  threshold={0.3}
+  detail={4}
+  onError={(error) => console.warn(error)}
+/>`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useEffect, useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  DayNightTerminator,
+  FlightRoute,
+  NightLightsLayer,
+} from "@/components/ui/flight";
+
+const FLIGHT = {
+  from: "LHR",
+  to: "SIN",
+  departure: "2026-12-17T21:10:00Z",
+  durationMinutes: 770,
+};
+
+function formatElapsed(minutes: number) {
+  const total = Math.round(minutes);
+  return \`\${Math.floor(total / 60)}h \${String(total % 60).padStart(2, "0")}m\`;
+}
+
+export function NightLightsFlightMap() {
+  const [progress, setProgress] = useState(0);
+  const [playing, setPlaying] = useState(true);
+
+  const departure = new Date(FLIGHT.departure).getTime();
+  const elapsed = progress * FLIGHT.durationMinutes;
+  const time = departure + elapsed * 60_000;
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(
+      () => setProgress((value) => (value >= 1 ? 0 : Math.min(1, value + 0.004))),
+      60,
+    );
+    return () => clearInterval(timer);
+  }, [playing]);
+
+  return (
+    <div className="relative h-[480px] overflow-hidden rounded-xl">
+      <Map center={[60, 35]} zoom={1.6} renderWorldCopies>
+        <DayNightTerminator time={time} opacity={0.6} showSun={false} />
+        <NightLightsLayer time={time} />
+        <FlightRoute
+          from={FLIGHT.from}
+          to={FLIGHT.to}
+          showAirports
+          showLabel
+          animate={{ progress }}
+          sunEvents={{
+            departure: FLIGHT.departure,
+            durationMinutes: FLIGHT.durationMinutes,
+          }}
+        />
+      </Map>
+      <div className="absolute bottom-4 left-4 w-[360px] rounded-xl border bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur">
+        <div className="flex justify-between font-mono text-xs">
+          <span>{formatElapsed(elapsed)} after takeoff</span>
+          <span>{new Date(time).toISOString().slice(11, 16)} UTC</span>
+        </div>
+        <input
+          type="range"
+          aria-label="Flight progress"
+          min={0}
+          max={1000}
+          value={Math.round(progress * 1000)}
+          onChange={(event) => {
+            setPlaying(false);
+            setProgress(Number(event.target.value) / 1000);
+          }}
+          className="mt-2 w-full"
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          Lights: NASA Black Marble via GIBS
+        </p>
+      </div>
     </div>
   );
 }`,

@@ -41,6 +41,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - ETOPS diversion areas for twin-engine aircraft, with the stretches of a route beyond the limit
 - Recorded aircraft trails with recent-position emphasis and animated traffic flow
 - Day/night terminator with twilight bands, plus sunrise and sunset markers along a timed flight
+- City lights on the night side from NASA's Black Marble imagery, fading in at dusk and out at dawn
 - Live jet-stream winds (250 hPa) with outbound and return tailwind, headwind and time difference on a route
 - Window seat guide: sunrise, sunset, landmarks and aurora per window side, with a recommended seat
 - Local departure and arrival times, time zones and the date line along a route, and jet lag tips
@@ -50,7 +51,7 @@ flightcn gives you flight visualization components you own. Start with two IATA 
 - Built-in airport registry with `code`, `name`, `city`, `country`, `latitude`, and `longitude`
 - 12 prebuilt blocks — dashboards, route pickers, traffic flows, and orbit trackers — installable with one shadcn command
 - Interactive [playground](https://flightcn.yencheng.dev/playground) for composing visualizations and copying the generated React code
-- Step-by-step [recipes](https://flightcn.yencheng.dev/recipes) — live flight tracker, airline route map, flight history map, day and night flight map, jet stream, window seat guide, ETOPS diversion map and flight time zones, each with a demo and full code
+- Step-by-step [recipes](https://flightcn.yencheng.dev/recipes) — live flight tracker, airline route map, flight history map, day and night flight map, jet stream, window seat guide, ETOPS diversion map, flight time zones and night lights, each with a demo and full code
 - A free [flight passport](https://flightcn.yencheng.dev/passport) — paste your flights to get a lifetime map, travel stats, and a year in review you can share
 
 ## Install

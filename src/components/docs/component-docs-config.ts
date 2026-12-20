@@ -17,6 +17,7 @@ export type ComponentDoc = {
     | "flight-range"
     | "day-night-terminator"
     | "jet-stream-layer"
+    | "night-lights-layer"
     | "window-view-guide"
     | "etops-layer"
     | "aircraft-trail"
@@ -1470,6 +1471,90 @@ export const componentDocs: readonly ComponentDoc[] = [
         type: "number",
         defaultValue: "60000",
         description: "Refresh interval in ms when time is omitted",
+      },
+    ],
+  },
+  {
+    id: "night-lights-layer",
+    name: "NightLightsLayer",
+    description:
+      "Lights up the world's cities wherever the sun is down, from NASA's Black Marble imagery (public GIBS tiles, no API key), fading them in through twilight. Render it after DayNightTerminator so the lights glow on the night shade.",
+    snippet: `<Map center={[60, 30]} zoom={1.3}>
+  <DayNightTerminator time="2026-12-17T21:00:00Z" opacity={0.6} />
+  <NightLightsLayer time="2026-12-17T21:00:00Z" />
+</Map>`,
+    mapCenter: [60, 30],
+    mapZoom: 1.3,
+    props: [
+      {
+        name: "time",
+        type: "Date | string | number",
+        defaultValue: "current time",
+        description: "Moment to draw; when omitted the layer follows the clock",
+      },
+      {
+        name: "id",
+        type: "string",
+        defaultValue: "auto-generated",
+        description: "Unique identifier for the night-lights map layer",
+      },
+      {
+        name: "tiles",
+        type: "string",
+        defaultValue: "NIGHT_LIGHTS_TILES",
+        description:
+          "Web Mercator night-lights tile URL with {z}, {x} and {y}; the server must allow CORS. Default: NASA VIIRS Black Marble on GIBS",
+      },
+      {
+        name: "detail",
+        type: "number",
+        defaultValue: "3",
+        description:
+          "Tile zoom the imagery is read at, 1 to 4; each step is twice as sharp and four times the tiles",
+      },
+      {
+        name: "color",
+        type: "string",
+        defaultValue: '"#ffd27a"',
+        description: "Color of the lights",
+      },
+      {
+        name: "opacity",
+        type: "number",
+        defaultValue: "0.95",
+        description: "Opacity of the brightest lights",
+      },
+      {
+        name: "threshold",
+        type: "number",
+        defaultValue: "0.18",
+        description:
+          "Brightness, 0 to 1, below which the imagery counts as dark ground",
+      },
+      {
+        name: "twilight",
+        type: "boolean",
+        defaultValue: "true",
+        description:
+          "Fade the lights in through civil and nautical twilight; false switches them on at sunset",
+      },
+      {
+        name: "refreshInterval",
+        type: "number",
+        defaultValue: "60000",
+        description: "Refresh interval in ms when time is omitted",
+      },
+      {
+        name: "onLoad",
+        type: "() => void",
+        defaultValue: "-",
+        description: "Called once the imagery is loaded and first drawn",
+      },
+      {
+        name: "onError",
+        type: "(error: Error) => void",
+        defaultValue: "-",
+        description: "Called when none of the tiles can be loaded",
       },
     ],
   },

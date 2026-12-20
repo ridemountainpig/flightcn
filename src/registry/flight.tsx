@@ -2469,6 +2469,8 @@ export {
   FlightFlow,
   DayNightTerminator,
   JetStreamLayer,
+  NightLightsLayer,
+  NIGHT_LIGHTS_TILES,
 } from "./flight-visualizations";
 export type {
   FlightTrackerProps,
@@ -2491,6 +2493,7 @@ export type {
   DayNightTerminatorProps,
   JetStreamLayerProps,
   JetStreamColorStop,
+  NightLightsLayerProps,
 } from "./flight-visualizations";
 export {
   compareRouteWinds,
