@@ -1555,23 +1555,32 @@ export function NightLightsFlightMap() {
           }}
         />
       </Map>
-      <div className="absolute bottom-4 left-4 w-[360px] rounded-xl border bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur">
+      <div className="absolute right-3 bottom-3 left-3 rounded-xl border bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur sm:right-auto sm:bottom-4 sm:left-4 sm:w-[360px]">
         <div className="flex justify-between font-mono text-xs">
           <span>{formatElapsed(elapsed)} after takeoff</span>
           <span>{new Date(time).toISOString().slice(11, 16)} UTC</span>
         </div>
-        <input
-          type="range"
-          aria-label="Flight progress"
-          min={0}
-          max={1000}
-          value={Math.round(progress * 1000)}
-          onChange={(event) => {
-            setPlaying(false);
-            setProgress(Number(event.target.value) / 1000);
-          }}
-          className="mt-2 w-full"
-        />
+        <div className="mt-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPlaying((value) => !value)}
+            className="rounded-md border px-2 py-0.5 text-xs"
+          >
+            {playing ? "Pause" : "Play"}
+          </button>
+          <input
+            type="range"
+            aria-label="Flight progress"
+            min={0}
+            max={1000}
+            value={Math.round(progress * 1000)}
+            onChange={(event) => {
+              setPlaying(false);
+              setProgress(Number(event.target.value) / 1000);
+            }}
+            className="flex-1"
+          />
+        </div>
         <p className="mt-1 text-xs text-slate-500">
           Lights: NASA Black Marble via GIBS
         </p>

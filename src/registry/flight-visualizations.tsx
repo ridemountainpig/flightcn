@@ -3654,7 +3654,7 @@ async function loadNightLightsImagery(
   }
 
   const pixels = context.getImageData(0, 0, size, size).data;
-  const floor = clamp(threshold, 0, 0.99);
+  const floor = clamp(threshold, 0, 1);
   const index: number[] = [];
   const strength: number[] = [];
   for (let offset = 0, pixel = 0; offset < pixels.length; offset += 4) {
@@ -3726,7 +3726,9 @@ function paintNightLights(
         cosHourAngle[imagery.column[i]];
     let night: number;
     if (twilight) {
-      const t = clamp(sunSine / LIGHTS_FULL_SINE);
+      const t = clamp(
+        (sunSine - SUNSET_SINE) / (LIGHTS_FULL_SINE - SUNSET_SINE),
+      );
       night = t * t * (3 - 2 * t);
     } else {
       night = sunSine < SUNSET_SINE ? 1 : 0;
@@ -3848,7 +3850,7 @@ function NightLightsLayer({
   const loadedRef = useRef(false);
   const colorKey = color;
   useEffect(() => {
-    if (!map || !isLoaded || !imagery || !validTime) return;
+    if (!map || !isLoaded || !imagery) return;
     const canvas = canvasRef.current;
     const source = map.getSource(sourceId) as
       | MapLibreGL.CanvasSource
@@ -3866,10 +3868,15 @@ function NightLightsLayer({
         imageRef.current = context.createImageData(imagery.size, imagery.size);
       }
       const image = imageRef.current;
-      paintNightLights(image, imagery, timestamp, {
-        rgb: parseHexColor(colorKey),
-        twilight,
-      });
+      // An invalid time clears the lights, as the terminator clears its shade.
+      if (validTime) {
+        paintNightLights(image, imagery, timestamp, {
+          rgb: parseHexColor(colorKey),
+          twilight,
+        });
+      } else {
+        image.data.fill(0);
+      }
       context.putImageData(image, 0, 0);
       // A paused canvas source only re-uploads while playing: play for the
       // next render, then pause again.
@@ -3878,7 +3885,7 @@ function NightLightsLayer({
         if (map.getSource(sourceId) === source) source.pause();
       });
       map.triggerRepaint();
-      if (!loadedRef.current) {
+      if (validTime && !loadedRef.current) {
         loadedRef.current = true;
         onLoadRef.current?.();
       }

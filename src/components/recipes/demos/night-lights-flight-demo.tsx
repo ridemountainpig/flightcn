@@ -111,13 +111,14 @@ export function NightLightsFlightDemo({ className }: { className?: string }) {
           showSun={false}
           showLine={false}
         />
-        {showLights && (
-          <NightLightsLayer
-            time={time}
-            onLoad={() => setLightsError(false)}
-            onError={() => setLightsError(true)}
-          />
-        )}
+        {/* Fade instead of unmounting, so the lights keep their place
+            under the route when they come back on. */}
+        <NightLightsLayer
+          time={time}
+          opacity={showLights ? 0.95 : 0}
+          onLoad={() => setLightsError(false)}
+          onError={() => setLightsError(true)}
+        />
         <FlightRoute
           key={flightIndex}
           from={flight.from}
