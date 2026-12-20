@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   AircraftTrail,
@@ -7,6 +7,7 @@ import {
   WindowViewGuide,
   EtopsLayer,
   FlightAirport,
+  FlightChaseCamera,
   FlightAltitudeProfile,
   FlightAltitudeProfileMarkers,
   FlightFlow,
@@ -24,6 +25,7 @@ import {
   type AltitudeUnit,
   type FlightAltitudeProfileResult,
 } from "@/registry/flight";
+import type { FlightChaseCameraMode } from "@/registry/flight";
 import { SatelliteOrbit, SatelliteOrbits } from "@/registry/satellite-orbit";
 import {
   buildSatelliteOrbitProps,
@@ -434,6 +436,86 @@ function AltitudeProfilePreview({
   );
 }
 
+export type FlightChaseCameraPlayground = {
+  /** "TPE → SFO" */
+  route: string;
+  mode: FlightChaseCameraMode;
+  orbitSpeed: number;
+  smoothing: number;
+  showControls: boolean;
+};
+
+/** Routes for the chase camera playground. */
+export const CHASE_CAMERA_DOCS_ROUTES: Record<
+  string,
+  { from: string; to: string }
+> = {
+  "TPE \u2192 SFO": { from: "TPE", to: "SFO" },
+  "LHR \u2192 JFK": { from: "LHR", to: "JFK" },
+  "SYD \u2192 SCL": { from: "SYD", to: "SCL" },
+};
+
+function chaseCameraDocsRoute(play: FlightChaseCameraPlayground) {
+  return (
+    CHASE_CAMERA_DOCS_ROUTES[play.route] ??
+    CHASE_CAMERA_DOCS_ROUTES["TPE \u2192 SFO"]
+  );
+}
+
+/**
+ * Owns the replay clock so a playing flight re-renders only this preview,
+ * not the docs section (whose map would otherwise reapply its viewport).
+ */
+function ChaseCameraPreview({
+  play,
+  allowMotion,
+  onModeChange,
+}: {
+  play: FlightChaseCameraPlayground;
+  allowMotion: boolean;
+  onModeChange?: (mode: FlightChaseCameraMode) => void;
+}) {
+  const { from, to } = chaseCameraDocsRoute(play);
+  const [progress, setProgress] = useState(0.06);
+
+  useEffect(() => {
+    if (!allowMotion) return;
+    let frame = 0;
+    let last: number | null = null;
+    const step = (now: number) => {
+      const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
+      last = now;
+      setProgress((value) => (value >= 1 ? 0 : Math.min(1, value + dt / 80)));
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [allowMotion]);
+
+  return (
+    <>
+      <FlightTracker
+        key={`${from}-${to}`}
+        from={from}
+        to={to}
+        progress={progress}
+        showLabel={false}
+        showInfo={false}
+      />
+      <FlightChaseCamera
+        from={from}
+        to={to}
+        progress={progress}
+        mode={play.mode}
+        onModeChange={onModeChange}
+        orbitSpeed={play.orbitSpeed}
+        smoothing={play.smoothing}
+        showControls={play.showControls}
+      />
+    </>
+  );
+}
+
 export type ComponentPreviewArgs =
   | { id: "flight-airport"; airport: AirportPlayground }
   | { id: "flight-route"; route: FlightRouteLikePlayground }
@@ -447,6 +529,12 @@ export type ComponentPreviewArgs =
   | { id: "jet-stream-layer"; jetStream: JetStreamLayerPlayground }
   | { id: "window-view-guide"; windowView: WindowViewGuidePlayground }
   | { id: "etops-layer"; etops: EtopsLayerPlayground }
+  | {
+      id: "flight-chase-camera";
+      chaseCamera: FlightChaseCameraPlayground;
+      /** Keeps the playground in step with the mode buttons on the map. */
+      onModeChange?: (mode: FlightChaseCameraMode) => void;
+    }
   | {
       id: "airspace-avoidance-layer";
       airspace: AirspaceAvoidanceLayerPlayground;
@@ -463,6 +551,14 @@ export function renderComponentPreview(
   allowMotion = true,
 ) {
   switch (args.id) {
+    case "flight-chase-camera":
+      return (
+        <ChaseCameraPreview
+          play={args.chaseCamera}
+          allowMotion={allowMotion}
+          onModeChange={args.onModeChange}
+        />
+      );
     case "flight-altitude-profile":
       return <AltitudeProfilePreview play={args.altitude} />;
     case "flight-time-zones": {
@@ -841,6 +937,26 @@ export function renderComponentPreview(
 
 export function buildSnippet(args: ComponentPreviewArgs): string {
   switch (args.id) {
+    case "flight-chase-camera": {
+      const { from, to } = chaseCameraDocsRoute(args.chaseCamera);
+      const { mode, orbitSpeed, smoothing, showControls } = args.chaseCamera;
+      return withSnippetImports(
+        ["FlightChaseCamera", "FlightTracker"],
+        "@/components/ui/flight",
+        `<Map projection={{ type: "globe" }}>
+  <FlightTracker from="${from}" to="${to}" progress={progress} />
+  <FlightChaseCamera
+    from="${from}"
+    to="${to}"
+    progress={progress}
+    defaultMode="${mode}"
+    orbitSpeed={${orbitSpeed}}
+    smoothing={${smoothing}}
+    showControls={${showControls}}
+  />
+</Map>`,
+      );
+    }
     case "flight-altitude-profile": {
       const route = altitudeDocsRoute(args.altitude);
       const { cruiseAltitudeFt, units, terrain } = args.altitude;

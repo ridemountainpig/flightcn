@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -409,6 +410,32 @@ function useGeoJsonOverlay(
   }, [isLoaded, layers, map]);
 }
 
+const noopUnsubscribe = () => {};
+
+/**
+ * The map's bearing, kept current while the map rotates, so icons rotated
+ * in screen space (by a CSS transform) can point along a geographic heading
+ * on a rotated map, e.g. under FlightChaseCamera.
+ */
+function useMapBearing() {
+  const { map } = useMap();
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!map) return noopUnsubscribe;
+      map.on("rotate", onChange);
+      return () => {
+        map.off("rotate", onChange);
+      };
+    },
+    [map],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => map?.getBearing() ?? 0,
+    () => 0,
+  );
+}
+
 function PlaneGlyph({ size = 24 }: { size?: number }) {
   return (
     <svg
@@ -548,6 +575,7 @@ function FlightTracker({
   );
 
   useGeoJsonOverlay(sourceId, data, layers);
+  const mapBearing = useMapBearing();
   if (!fromCoordinates || !toCoordinates || coordinates.length < 2) return null;
 
   return (
@@ -565,7 +593,9 @@ function FlightTracker({
         <MarkerContent className="cursor-default">
           <div
             className="text-slate-950 drop-shadow-[0_2px_3px_rgba(255,255,255,0.95)]"
-            style={{ transform: `rotate(${position.heading}deg)` }}
+            style={{
+              transform: `rotate(${position.heading - mapBearing}deg)`,
+            }}
           >
             {icon ?? <PlaneGlyph size={iconSize} />}
           </div>
@@ -2817,6 +2847,7 @@ function AircraftTrail({
   );
   useGeoJsonOverlay(plannedSourceId, plannedData, plannedLayers);
 
+  const mapBearing = useMapBearing();
   const heading = useMemo(() => {
     if (coordinates.length < 2) return 0;
     return bearing(
@@ -2830,7 +2861,7 @@ function AircraftTrail({
       <MarkerContent>
         <div
           className="text-slate-950 drop-shadow-[0_1px_2px_rgba(255,255,255,0.95)]"
-          style={{ transform: `rotate(${heading}deg)` }}
+          style={{ transform: `rotate(${heading - mapBearing}deg)` }}
         >
           {icon ?? <PlaneGlyph size={iconSize} />}
         </div>
