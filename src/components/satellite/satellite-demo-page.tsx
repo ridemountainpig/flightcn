@@ -186,14 +186,14 @@ export function SatelliteDemoPage() {
         <div
           id="page-content"
           tabIndex={-1}
-          className="flex flex-wrap items-end justify-between gap-4 py-6"
+          className="flex flex-wrap items-end justify-between gap-4 pt-10 pb-8 sm:pt-14"
         >
           <div>
-            <p className="section-kicker mb-3">Orbital playground</p>
-            <h1 className="section-title text-slate-950">
+            <p className="section-kicker">Orbital playground</p>
+            <h1 className="section-title mt-4 text-slate-950">
               Satellite orbit playground.
             </h1>
-            <p className="mt-3 max-w-xl text-sm text-slate-600">
+            <p className="mt-4 max-w-2xl text-[15px] leading-7 text-slate-600">
               Tune inclination, animation, labels, and styling on a live globe —
               then copy the composed code.
             </p>

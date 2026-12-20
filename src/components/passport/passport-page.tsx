@@ -253,7 +253,7 @@ function PassportEditor({ invalidShare }: { invalidShare: boolean }) {
         <h1 className="section-title mt-4">
           Every flight you&apos;ve taken, on one map.
         </h1>
-        <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
+        <p className="mt-4 max-w-2xl text-[15px] leading-7 text-slate-600">
           Paste your flights, one per line, and get a lifetime map, travel
           stats, and a year in review you can share. Free and no sign-up. Your
           log stays in your browser.
