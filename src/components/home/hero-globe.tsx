@@ -191,13 +191,37 @@ function GlobeMotion({ zoom, spin }: { zoom: number; spin: boolean }) {
   return null;
 }
 
-/**
- * Drag to turn the globe only on devices without a touchscreen: MapLibre's
- * drag handler also takes touch pans, which would block page scrolling.
- */
+/** Drag to turn the globe wherever there is a mouse or pen. */
 function canDrag() {
-  return window.matchMedia("(pointer: fine) and (not (any-pointer: coarse))")
-    .matches;
+  return window.matchMedia("(any-pointer: fine)").matches;
+}
+
+/**
+ * Keeps touches away from MapLibre, whose drag handler would otherwise
+ * take a finger pan and block page scrolling: the globe turns by mouse
+ * only, and a swipe over it scrolls the page.
+ */
+function TouchPassthrough() {
+  const { map } = useMap();
+  useEffect(() => {
+    if (!map) return;
+    const container = map.getContainer();
+    const shield = (event: TouchEvent) => event.stopPropagation();
+    const types = ["touchstart", "touchmove", "touchend", "touchcancel"];
+    for (const type of types) {
+      container.addEventListener(type, shield as EventListener, {
+        capture: true,
+      });
+    }
+    return () => {
+      for (const type of types) {
+        container.removeEventListener(type, shield as EventListener, {
+          capture: true,
+        });
+      }
+    };
+  }, [map]);
+  return null;
 }
 
 /**
@@ -285,7 +309,7 @@ export function HeroGlobe() {
       )}
     >
       <Map
-        className="h-full w-full"
+        className="h-full w-full [&_.maplibregl-canvas]:[touch-action:pan-y_pinch-zoom]! [&_.maplibregl-canvas-container]:[touch-action:pan-y_pinch-zoom]!"
         styles={mapStyles}
         projection={{ type: "globe" }}
         center={CENTER}
@@ -303,6 +327,7 @@ export function HeroGlobe() {
       >
         <GlobeStyle theme={theme} onFirstFrame={onFirstFrame} />
         <GlobeMotion zoom={zoom} spin={!reducedMotion} />
+        <TouchPassthrough />
         {theme === "dark" ? (
           <NightLightsLayer
             time={NIGHT_OVER_ASIA}

@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { preconnect } from "react-dom";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 
@@ -21,6 +22,13 @@ const stats = [
 ];
 
 export function HeroSection() {
+  // Only the home page draws a map above the fold: open its hosts early.
+  preconnect("https://basemaps.cartocdn.com", { crossOrigin: "anonymous" });
+  preconnect("https://tiles.basemaps.cartocdn.com", {
+    crossOrigin: "anonymous",
+  });
+  preconnect("https://gibs.earthdata.nasa.gov", { crossOrigin: "anonymous" });
+
   return (
     <section
       id="page-content"

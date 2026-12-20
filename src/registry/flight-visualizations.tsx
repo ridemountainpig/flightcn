@@ -120,9 +120,66 @@ const ROUTE_INK_LIGHT = "#0f172a";
 /** Default ink for routes drawn on a dark basemap. */
 const ROUTE_INK_DARK = "#e8e8e8";
 
-/** The default route ink for the current basemap theme. */
+/** Relative luminance (0–1) of a CSS color, or null when it can't be read. */
+function cssColorLuminance(value: unknown): number | null {
+  if (typeof value !== "string" || typeof document === "undefined") {
+    return null;
+  }
+  // The canvas normalizes any CSS color to #rrggbb or rgba(r, g, b, a).
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return null;
+  context.fillStyle = "#010203";
+  context.fillStyle = value;
+  const normalized = context.fillStyle;
+  if (normalized === "#010203" && value.trim() !== "#010203") return null;
+  const channels = normalized.startsWith("#")
+    ? [1, 3, 5].map((i) => parseInt(normalized.slice(i, i + 2), 16))
+    : (normalized.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  if (channels.length < 3 || channels.some(Number.isNaN)) return null;
+  const [r, g, b] = channels.map((channel) => channel / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Whether the enclosing map's basemap is dark, read from its background
+ * layer, so a `<Map theme="light">` on a dark page still gets dark ink.
+ * Null until the style is loaded or when it has no plain background color.
+ */
+function useBasemapIsDark(): boolean | null {
+  const { map, isLoaded } = useMap();
+  const [isDark, setIsDark] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    const read = () => {
+      const background = map
+        .getStyle()
+        ?.layers?.find((layer) => layer.type === "background");
+      const luminance = background
+        ? cssColorLuminance(
+            map.getPaintProperty(background.id, "background-color"),
+          )
+        : null;
+      setIsDark(luminance === null ? null : luminance < 0.4);
+    };
+    read();
+    map.on("styledata", read);
+    return () => {
+      map.off("styledata", read);
+    };
+  }, [map, isLoaded]);
+  return isDark;
+}
+
+/**
+ * The default route ink for the enclosing basemap: light ink on a dark
+ * basemap, dark ink on a light one. Falls back to the page theme until the
+ * basemap can be read.
+ */
 function useRouteInk(): string {
-  return useFlightMapTheme() === "dark" ? ROUTE_INK_DARK : ROUTE_INK_LIGHT;
+  const pageTheme = useFlightMapTheme();
+  const basemapIsDark = useBasemapIsDark();
+  const dark = basemapIsDark ?? pageTheme === "dark";
+  return dark ? ROUTE_INK_DARK : ROUTE_INK_LIGHT;
 }
 
 type Coordinates = [number, number];
@@ -4323,7 +4380,9 @@ function NightLightsLayer({
       type: "raster",
       source: sourceId,
       paint: {
-        "raster-opacity": clamp(opacity),
+        // Starts hidden and fades in once the first imagery frame paints.
+        "raster-opacity": 0,
+        "raster-opacity-transition": { duration: 900, delay: 0 },
         "raster-fade-duration": 0,
         "raster-resampling": "linear",
       },
@@ -4337,14 +4396,18 @@ function NightLightsLayer({
         // The map or its style may already be disposed.
       }
     };
-    // Opacity is updated below without remounting.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, isLoaded, sourceId, layerId]);
 
+  // Opacity is applied here, without remounting the layer.
+  const [painted, setPainted] = useState(false);
   useEffect(() => {
     if (!map || !isLoaded || !map.getLayer(layerId)) return;
-    map.setPaintProperty(layerId, "raster-opacity", clamp(opacity));
-  }, [map, isLoaded, layerId, opacity]);
+    map.setPaintProperty(
+      layerId,
+      "raster-opacity",
+      painted ? clamp(opacity) : 0,
+    );
+  }, [map, isLoaded, layerId, opacity, painted]);
 
   const loadedRef = useRef(false);
   const colorKey = color;
@@ -4384,6 +4447,7 @@ function NightLightsLayer({
         if (map.getSource(sourceId) === source) source.pause();
       });
       map.triggerRepaint();
+      setPainted(true);
       if (validTime && !loadedRef.current) {
         loadedRef.current = true;
         onLoadRef.current?.();
