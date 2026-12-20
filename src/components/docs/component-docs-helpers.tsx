@@ -21,6 +21,7 @@ import {
   FlightTimeZoneStrip,
   FlightTracker,
   JetStreamLayer,
+  NightLightsLayer,
   type AirspaceZoneId,
   type AltitudeUnit,
   type FlightAltitudeProfileResult,
@@ -104,6 +105,15 @@ export type DayNightTerminatorPlayground = {
   twilight: boolean;
   showLine: boolean;
   showSun: boolean;
+};
+
+export type NightLightsLayerPlayground = {
+  /** Hour of the day in UTC on the docs' reference date */
+  utcHour: number;
+  color: string;
+  opacity: number;
+  threshold: number;
+  twilight: boolean;
 };
 
 export type JetStreamLayerPlayground = {
@@ -527,6 +537,7 @@ export type ComponentPreviewArgs =
   | { id: "flight-range"; range: FlightRangePlayground }
   | { id: "day-night-terminator"; dayNight: DayNightTerminatorPlayground }
   | { id: "jet-stream-layer"; jetStream: JetStreamLayerPlayground }
+  | { id: "night-lights-layer"; nightLights: NightLightsLayerPlayground }
   | { id: "window-view-guide"; windowView: WindowViewGuidePlayground }
   | { id: "etops-layer"; etops: EtopsLayerPlayground }
   | {
@@ -756,6 +767,21 @@ export function renderComponentPreview(
           showSun={args.dayNight.showSun}
         />
       );
+    case "night-lights-layer": {
+      const time = dayNightDocsTime(args.nightLights.utcHour);
+      return (
+        <>
+          <DayNightTerminator time={time} opacity={0.6} showSun={false} />
+          <NightLightsLayer
+            time={time}
+            color={args.nightLights.color}
+            opacity={args.nightLights.opacity}
+            threshold={args.nightLights.threshold}
+            twilight={args.nightLights.twilight}
+          />
+        </>
+      );
+    }
     case "jet-stream-layer":
       return (
         <>
@@ -1221,6 +1247,24 @@ ${aircraftProps}
     twilight={${dayNight.twilight}}
     showLine={${dayNight.showLine}}
     showSun={${dayNight.showSun}}
+  />
+</Map>`,
+      );
+    }
+    case "night-lights-layer": {
+      const { nightLights } = args;
+      const time = dayNightDocsTime(nightLights.utcHour);
+      return withSnippetImports(
+        ["DayNightTerminator", "NightLightsLayer"],
+        "@/components/ui/flight",
+        `<Map center={[60, 30]} zoom={1.3}>
+  <DayNightTerminator time="${time}" opacity={0.6} showSun={false} />
+  <NightLightsLayer
+    time="${time}"
+    color="${nightLights.color}"
+    opacity={${nightLights.opacity}}
+    threshold={${nightLights.threshold}}
+    twilight={${nightLights.twilight}}
   />
 </Map>`,
       );

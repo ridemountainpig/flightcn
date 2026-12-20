@@ -27,6 +27,7 @@ import {
   type FlightRangePlayground,
   type DayNightTerminatorPlayground,
   type JetStreamLayerPlayground,
+  type NightLightsLayerPlayground,
   type WindowViewGuidePlayground,
   type EtopsLayerPlayground,
   ETOPS_DOCS_ROUTES,
@@ -133,6 +134,14 @@ const DEFAULT_DAY_NIGHT: DayNightTerminatorPlayground = {
   twilight: true,
   showLine: true,
   showSun: true,
+};
+
+const DEFAULT_NIGHT_LIGHTS: NightLightsLayerPlayground = {
+  utcHour: 21,
+  color: "#ffd27a",
+  opacity: 0.95,
+  threshold: 0.18,
+  twilight: true,
 };
 
 const DEFAULT_JET_STREAM: JetStreamLayerPlayground = {
@@ -1276,6 +1285,72 @@ function DayNightTerminatorDocSection({
   );
 }
 
+function NightLightsLayerDocSection({
+  component,
+}: {
+  component: ComponentDoc;
+}) {
+  const [nightLights, setNightLights] =
+    useState<NightLightsLayerPlayground>(DEFAULT_NIGHT_LIGHTS);
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "night-lights-layer", nightLights }),
+    [nightLights],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      time: {
+        kind: "select",
+        value: DAY_NIGHT_TIME_OPTIONS[nightLights.utcHour / 3],
+        onChange: (value) =>
+          setNightLights((prev) => ({
+            ...prev,
+            utcHour: DAY_NIGHT_TIME_OPTIONS.indexOf(value) * 3,
+          })),
+        options: DAY_NIGHT_TIME_OPTIONS,
+      },
+      color: {
+        kind: "color",
+        value: nightLights.color,
+        onChange: (value) =>
+          setNightLights((prev) => ({ ...prev, color: value })),
+      },
+      opacity: {
+        kind: "number",
+        value: nightLights.opacity,
+        onChange: (value) =>
+          setNightLights((prev) => ({
+            ...prev,
+            opacity: clampNumber(value, 0, 1),
+          })),
+        step: 0.05,
+      },
+      threshold: {
+        kind: "number",
+        value: nightLights.threshold,
+        onChange: (value) =>
+          setNightLights((prev) => ({
+            ...prev,
+            threshold: clampNumber(value, 0, 0.95),
+          })),
+        step: 0.02,
+      },
+      twilight: booleanControl(nightLights.twilight, (value) =>
+        setNightLights((prev) => ({ ...prev, twilight: value })),
+      ),
+    };
+  }, [nightLights]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+    />
+  );
+}
+
 function JetStreamLayerDocSection({ component }: { component: ComponentDoc }) {
   const [jetStream, setJetStream] =
     useState<JetStreamLayerPlayground>(DEFAULT_JET_STREAM);
@@ -1954,6 +2029,8 @@ export function ComponentDocSection({
       return <FlightRangeDocSection component={component} />;
     case "day-night-terminator":
       return <DayNightTerminatorDocSection component={component} />;
+    case "night-lights-layer":
+      return <NightLightsLayerDocSection component={component} />;
     case "jet-stream-layer":
       return <JetStreamLayerDocSection component={component} />;
     case "window-view-guide":
