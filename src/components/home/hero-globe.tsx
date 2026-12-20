@@ -140,7 +140,7 @@ export function HeroGlobe() {
         hoverEffect={false}
         showAirports
         markerContent={airportDot}
-        animate={reducedMotion ? false : { duration: 16000 }}
+        animate={reducedMotion ? { progress: 0.42 } : { duration: 16000 }}
       />
     </Map>
   );

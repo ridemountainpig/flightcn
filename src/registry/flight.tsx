@@ -65,10 +65,11 @@ function useFlightMapTheme(): FlightMapTheme {
   );
 
   useEffect(() => {
-    const observer = new MutationObserver(() => {
-      const docTheme = getDocumentTheme();
-      if (docTheme) setTheme(docTheme);
-    });
+    // The class can change between the first render and this effect (a page
+    // that set it unmounting during a client navigation), so re-read it.
+    const sync = () => setTheme(getDocumentTheme() ?? getSystemTheme());
+    sync();
+    const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],

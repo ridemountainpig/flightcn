@@ -205,6 +205,11 @@ map.on("style.load", () => {
   map.addSource("dots", { type: "geojson", data: dots });
   map.addLayer({ id: "halo", type: "circle", source: "dots", paint: { "circle-radius": 9, "circle-color": "#ffad42", "circle-opacity": 0.28, "circle-blur": 0.4 } });
   map.addLayer({ id: "dots", type: "circle", source: "dots", paint: { "circle-radius": 3.6, "circle-color": "#ffe2b0", "circle-stroke-width": 2, "circle-stroke-color": "#05070b" } });
+  map.on("error", (e) => {
+    // Out-of-coverage tiles answer 404 and stay blank; anything else means
+    // the city lights are missing and the card must not be written.
+    if (e.sourceId === "lights" && e.error?.status !== 404) window.ogError = e.error?.message ?? "city lights tile failed";
+  });
   map.once("idle", () => { window.ogReady = true; });
 });
 </script></body></html>`;
@@ -268,9 +273,14 @@ async function main() {
         deviceScaleFactor: 1,
       });
       await tab.goto(`http://localhost:${port}/card/${name}`);
-      await tab.waitForFunction(() => window.ogReady === true, null, {
-        timeout: 90_000,
-      });
+      await tab.waitForFunction(
+        () => window.ogReady === true || window.ogError,
+        null,
+        { timeout: 90_000 },
+      );
+      await tab.waitForTimeout(300);
+      const error = await tab.evaluate(() => window.ogError);
+      if (error) throw new Error(`${name}: ${error}`);
       await tab.evaluate(() => document.fonts.ready);
       await tab.waitForTimeout(500);
       const out = path.join(outDir, CARDS[name].file);

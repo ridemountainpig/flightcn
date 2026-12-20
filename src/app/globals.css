@@ -749,6 +749,12 @@ html[data-input="keyboard"] .nav-popover {
   }
 }
 
+/* Aircraft markers stay white on the dark maps; the scope above turns
+   --color-white into the card colour. */
+.theme-night .maplibregl-marker .text-white {
+  color: #fff;
+}
+
 /* The amber headline: one warm gradient, like lit cities at dusk. */
 .night-headline-accent {
   background: linear-gradient(90deg, #ffd89a, #ff9f3a);
