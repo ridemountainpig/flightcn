@@ -3,11 +3,79 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import {
+  Armchair,
+  Blocks,
+  BookOpen,
+  Building2,
+  ChefHat,
+  ChevronDown,
+  Clock,
+  Download,
+  Footprints,
+  LayoutGrid,
+  LifeBuoy,
+  MapPin,
+  MountainSnow,
+  Network,
+  Orbit,
+  Plane,
+  Radar,
+  Route,
+  Satellite,
+  ShieldBan,
+  SlidersHorizontal,
+  Spline,
+  SunMoon,
+  Tag,
+  TowerControl,
+  Video,
+  Waves,
+  Waypoints,
+  Wind,
+  type LucideIcon,
+} from "lucide-react";
+
+/**
+ * Small glyphs for sidebar entries, keyed by label (or an item's `icon`).
+ * Kept here rather than passed as props so server pages can build the
+ * groups: component references cannot cross the client boundary.
+ */
+const SIDEBAR_ICONS: Record<string, LucideIcon> = {
+  Introduction: BookOpen,
+  "Install flight": Download,
+  "Install satellite": Download,
+  Overview: LayoutGrid,
+  FlightAirport: TowerControl,
+  FlightRoute: Spline,
+  FlightRoutes: Route,
+  FlightMultiRoute: Waypoints,
+  FlightRouteLabel: Tag,
+  FlightTracker: Plane,
+  AircraftTrail: Footprints,
+  FlightNetwork: Network,
+  FlightRange: Radar,
+  DayNightTerminator: SunMoon,
+  NightLightsLayer: Building2,
+  JetStreamLayer: Wind,
+  WindowViewGuide: Armchair,
+  EtopsLayer: LifeBuoy,
+  AirspaceAvoidanceLayer: ShieldBan,
+  FlightFlow: Waves,
+  FlightTimeZoneStrip: Clock,
+  FlightAltitudeProfile: MountainSnow,
+  FlightChaseCamera: Video,
+  SatelliteOrbit: Orbit,
+  SatelliteOrbits: Satellite,
+  Recipes: ChefHat,
+  Blocks: Blocks,
+  Playground: SlidersHorizontal,
+  Airports: MapPin,
+};
 
 export type DocsSidebarGroup = {
   title: string;
-  items: readonly { href: string; label: string }[];
+  items: readonly { href: string; label: string; icon?: string }[];
 };
 
 /**
@@ -74,15 +142,24 @@ function SidebarLinks({
           <ul className="space-y-px">
             {group.items.map((item) => {
               const current = isActive(item.href);
+              const Icon = SIDEBAR_ICONS[item.icon ?? item.label];
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     onClick={onNavigate}
                     aria-current={current ? "page" : undefined}
-                    className="relative flex min-h-8 items-center rounded-md px-3 py-1.5 text-[13px] text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 aria-[current=page]:bg-orange-50 aria-[current=page]:font-medium aria-[current=page]:text-orange-800"
+                    className="group relative flex min-h-8 items-center gap-2.5 rounded-md px-3 py-1.5 text-[13px] text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 aria-[current=page]:bg-orange-50 aria-[current=page]:font-medium aria-[current=page]:text-orange-800"
                   >
-                    {item.label}
+                    {Icon ? (
+                      <Icon
+                        size={15}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                        className="shrink-0 text-slate-400 transition-colors group-hover:text-slate-600 group-aria-[current=page]:text-orange-600"
+                      />
+                    ) : null}
+                    <span className="min-w-0 truncate">{item.label}</span>
                   </Link>
                 </li>
               );
