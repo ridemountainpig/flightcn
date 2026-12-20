@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
@@ -32,10 +33,50 @@ function RecipeCodeBlock({ label, code }: { label: string; code: string }) {
   );
 }
 
+/** One step on a numbered rail, matching the install guide. */
+function RecipeStep({
+  id,
+  number,
+  title,
+  last,
+  children,
+}: {
+  id: string;
+  number: string;
+  title: string;
+  last?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      id={id}
+      className="relative grid scroll-mt-6 grid-cols-[2.25rem_minmax(0,1fr)] gap-x-5 pb-14 sm:gap-x-7"
+    >
+      {last ? null : (
+        <span
+          aria-hidden="true"
+          className="absolute top-10 bottom-2 left-[1.125rem] w-px -translate-x-1/2 bg-slate-200"
+        />
+      )}
+      <span className="flex size-9 items-center justify-center rounded-full border border-slate-200 bg-white font-mono text-[11px] font-medium text-orange-700">
+        {number}
+      </span>
+      <div className="min-w-0 pt-1.5">
+        <h2 className="text-xl font-medium tracking-[-0.03em] text-slate-950">
+          {title}
+        </h2>
+        {children}
+      </div>
+    </li>
+  );
+}
+
 export function RecipePage({ recipe }: { recipe: RecipeConfig }) {
   const Demo = recipe.demo;
-  const moreRecipes = recipesConfig.filter(
-    (other) => other.slug !== recipe.slug,
+  // The next three recipes, wrapping around the list.
+  const at = recipesConfig.findIndex((other) => other.slug === recipe.slug);
+  const moreRecipes = [1, 2, 3].map(
+    (offset) => recipesConfig[(at + offset) % recipesConfig.length],
   );
 
   return (
@@ -91,19 +132,18 @@ export function RecipePage({ recipe }: { recipe: RecipeConfig }) {
 
         <section
           aria-label={`${recipe.navTitle} demo`}
-          className="mt-10 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:mt-14 sm:p-7"
+          className="mt-10 min-w-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgb(14_20_32/0.04),0_24px_48px_-24px_rgb(14_20_32/0.18)] sm:mt-12"
         >
-          <p className="section-kicker">Live demo</p>
-          <div className="-mx-2 mt-4 sm:mx-0">
+          <div>
             <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-slate-200 text-sm text-slate-500 sm:h-96 lg:h-[480px]">
               <Demo />
             </DocsMapMountWhenVisible>
           </div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">
+          <p className="px-3 pt-3 pb-2 text-xs leading-5 text-slate-500">
             {recipe.demoNote}
           </p>
           {recipe.cta ? (
-            <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-200 pt-4 text-sm text-slate-600">
+            <p className="mx-3 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-200 pt-3 text-sm text-slate-600">
               <span>{recipe.cta.body}</span>
               <Link
                 href={recipe.cta.href}
@@ -120,83 +160,117 @@ export function RecipePage({ recipe }: { recipe: RecipeConfig }) {
           ) : null}
         </section>
 
-        <div className="mt-10 flex flex-col gap-8 sm:mt-14 sm:gap-10">
-          {recipe.steps.map((step, index) => (
-            <section
-              key={step.title}
-              aria-label={step.title}
-              className="min-w-0 scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
+        <div className="mt-12 grid gap-10 sm:mt-16 xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-14">
+          <ol className="min-w-0">
+            {recipe.steps.map((step, index) => (
+              <RecipeStep
+                key={step.title}
+                id={`step-${index + 1}`}
+                number={String(index + 1).padStart(2, "0")}
+                title={step.title}
+              >
+                {step.body.split("\n\n").map((paragraph) => (
+                  <p
+                    key={paragraph.slice(0, 32)}
+                    className="mt-3 max-w-3xl text-[15px] leading-7 text-slate-600"
+                  >
+                    {paragraph}
+                  </p>
+                ))}
+                {step.code ? (
+                  <div className="mt-5">
+                    <RecipeCodeBlock label="TSX" code={step.code} />
+                  </div>
+                ) : null}
+              </RecipeStep>
+            ))}
+            <RecipeStep
+              id="full-recipe"
+              number="✓"
+              title="Copy the complete component"
+              last
             >
-              <p className="font-mono text-[11px] font-medium tracking-[0.15em] text-orange-700">
-                {String(index + 1).padStart(2, "0")}
+              <p className="mt-3 max-w-3xl text-[15px] leading-7 text-slate-600">
+                Everything from the steps above in one file. Paste it into your
+                app after installing{" "}
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[12px] text-slate-800">
+                  {recipe.installItem}
+                </code>
+                .
               </p>
-              <h2 className="mt-2 text-lg font-semibold tracking-[-0.03em] text-slate-950 sm:text-xl">
-                {step.title}
-              </h2>
-              {step.body.split("\n\n").map((paragraph) => (
-                <p
-                  key={paragraph.slice(0, 32)}
-                  className="mt-3 max-w-3xl text-sm leading-6 text-slate-600"
-                >
-                  {paragraph}
-                </p>
-              ))}
-              {step.code ? (
-                <div className="-mx-2 mt-4 sm:mx-0">
-                  <RecipeCodeBlock label="TSX" code={step.code} />
-                </div>
-              ) : null}
-            </section>
-          ))}
+              <div className="mt-5">
+                <RecipeCodeBlock
+                  label="FULL RECIPE · TSX"
+                  code={recipe.fullCode}
+                />
+              </div>
+            </RecipeStep>
+          </ol>
 
-          <section
-            aria-label="Full recipe code"
-            className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
+          <nav
+            aria-label="Recipe steps"
+            className="hidden xl:sticky xl:top-6 xl:block xl:h-fit"
           >
-            <p className="section-kicker">Full recipe</p>
-            <h2 className="mt-3 text-lg font-semibold tracking-[-0.03em] text-slate-950 sm:text-xl">
-              Copy the complete component
-            </h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-              Everything from the steps above in one file — paste it into your
-              app after installing{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[12px] text-slate-800">
-                {recipe.installItem}
-              </code>
-              .
+            <p className="font-mono text-[10px] tracking-[0.15em] text-slate-500 uppercase">
+              On this page
             </p>
-            <div className="-mx-2 mt-4 sm:mx-0">
-              <RecipeCodeBlock
-                label="FULL RECIPE · TSX"
-                code={recipe.fullCode}
-              />
-            </div>
-          </section>
+            <ul className="mt-3 space-y-px border-l border-slate-200">
+              {[
+                ...recipe.steps.map((step, index) => ({
+                  href: `#step-${index + 1}`,
+                  label: step.title,
+                })),
+                { href: "#full-recipe", label: "Full recipe" },
+              ].map((link) => (
+                <li key={link.href}>
+                  <a
+                    href={link.href}
+                    className="-ml-px block border-l border-transparent py-1.5 pl-4 text-[13px] leading-5 text-slate-600 hover:border-orange-600 hover:text-slate-950"
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
 
-        <section aria-label="More recipes" className="mt-12 sm:mt-16">
-          <p className="section-kicker">More recipes</p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <section aria-label="More recipes" className="mt-16 sm:mt-24">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="section-kicker">Keep building</p>
+              <h2 className="mt-3 text-2xl font-medium tracking-[-0.04em] text-slate-950">
+                More recipes
+              </h2>
+            </div>
+            <Link
+              href="/recipes"
+              className="inline-flex items-center gap-1 text-sm font-medium text-orange-700 hover:text-orange-800"
+            >
+              All {recipesConfig.length}
+              <ArrowUpRight
+                size={14}
+                className="link-arrow"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {moreRecipes.map((other) => (
               <Link
                 key={other.slug}
                 href={`/recipes/${other.slug}`}
-                className="hub-card group flex flex-col rounded-2xl border border-slate-200 bg-white p-5"
+                className="hub-card group flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-[0_18px_40px_-24px_rgb(14_20_32/0.35)]"
               >
-                <p className="font-mono text-lg font-medium tracking-tight text-slate-950">
+                <p className="font-mono text-[10px] tracking-[0.15em] text-slate-500 uppercase">
+                  {other.components.map((c) => c.name).join(" · ")}
+                </p>
+                <p className="mt-2.5 text-base font-medium tracking-[-0.02em] text-slate-950">
                   {other.navTitle}
                 </p>
                 <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">
                   {other.description}
                 </p>
-                <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-orange-700">
-                  Read recipe
-                  <ArrowUpRight
-                    size={14}
-                    className="link-arrow"
-                    aria-hidden="true"
-                  />
-                </span>
               </Link>
             ))}
           </div>

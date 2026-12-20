@@ -7,6 +7,7 @@ import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
 import { DocsMapMountWhenVisible } from "@/components/docs/docs-map-mount-when-visible";
 import { recipesConfig } from "@/components/recipes/recipes-config";
+import { cn } from "@/lib/utils";
 
 export function RecipesPage() {
   return (
@@ -23,7 +24,7 @@ export function RecipesPage() {
           <h1 className="section-title mt-4">
             Real flight features, step by step.
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
+          <p className="mt-4 max-w-2xl text-[15px] leading-7 text-slate-600">
             Complete walkthroughs for the things people actually build with
             flightcn — a live tracker, an airline network, a personal flight
             map, day and night along a red-eye, jet-stream tailwinds, the best
@@ -47,63 +48,56 @@ export function RecipesPage() {
           </p>
         </section>
 
-        <div className="mt-10 flex flex-col gap-8 sm:mt-14 sm:gap-10">
+        <div className="mt-10 grid gap-4 sm:mt-14 lg:grid-cols-2">
           {recipesConfig.map((recipe, index) => {
             const Demo = recipe.demo;
+            const featured = index === 0;
             return (
-              <section
+              <article
                 key={recipe.slug}
                 aria-label={recipe.title}
-                className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-7"
+                className={cn(
+                  "group flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-2 transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-[0_18px_40px_-24px_rgb(14_20_32/0.35)]",
+                  featured && "lg:col-span-2",
+                )}
               >
-                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                  <div className="min-w-0">
-                    <p className="section-kicker">
-                      Recipe {String(index + 1).padStart(2, "0")}
-                    </p>
-                    <h2 className="mt-3 text-xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-2xl">
-                      <Link
-                        href={`/recipes/${recipe.slug}`}
-                        className="transition-colors hover:text-orange-700"
-                      >
-                        {recipe.title}
-                      </Link>
-                    </h2>
-                    <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                      {recipe.description}
-                    </p>
+                <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-500 sm:h-96 lg:h-[480px]">
+                  <Demo />
+                </DocsMapMountWhenVisible>
+                <div className="flex flex-1 flex-col px-4 pt-5 pb-4 sm:px-5">
+                  <div className="flex items-center gap-3 font-mono text-[10px] tracking-[0.15em] text-slate-500 uppercase">
+                    <span className="text-orange-700">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="truncate">
+                      {recipe.components.map((c) => c.name).join(" · ")}
+                    </span>
                   </div>
-                  <ul className="flex max-w-full flex-wrap gap-2">
-                    {recipe.components.map((component) => (
-                      <li
-                        key={component.name}
-                        className="inline-flex rounded-full border border-slate-200 bg-white px-3.5 py-1.5 font-mono text-[11px] text-slate-600"
-                      >
-                        {component.name}
-                      </li>
-                    ))}
-                  </ul>
+                  <h2 className="mt-2.5 text-lg font-medium tracking-[-0.02em] text-slate-950 sm:text-xl">
+                    <Link
+                      href={`/recipes/${recipe.slug}`}
+                      className="hover:text-orange-700"
+                    >
+                      {recipe.title}
+                    </Link>
+                  </h2>
+                  <p className="mt-2 max-w-2xl flex-1 text-sm leading-6 text-slate-600">
+                    {recipe.description}
+                  </p>
+                  <Link
+                    href={`/recipes/${recipe.slug}`}
+                    aria-label={`Read the recipe: ${recipe.title}`}
+                    className="mt-4 inline-flex items-center gap-1 self-start text-sm font-medium text-orange-700 hover:text-orange-800"
+                  >
+                    Read the recipe
+                    <ArrowUpRight
+                      size={14}
+                      className="link-arrow"
+                      aria-hidden="true"
+                    />
+                  </Link>
                 </div>
-
-                <div className="-mx-2 mt-4 sm:mx-0">
-                  <DocsMapMountWhenVisible placeholderClassName="flex h-72 w-full items-center justify-center rounded-xl bg-slate-200 text-sm text-slate-500 sm:h-96 lg:h-[480px]">
-                    <Demo />
-                  </DocsMapMountWhenVisible>
-                </div>
-
-                <Link
-                  href={`/recipes/${recipe.slug}`}
-                  aria-label={`Read the recipe: ${recipe.title}`}
-                  className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-orange-700 hover:text-orange-800"
-                >
-                  Read the recipe
-                  <ArrowUpRight
-                    size={14}
-                    className="link-arrow"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </section>
+              </article>
             );
           })}
         </div>
