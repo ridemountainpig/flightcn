@@ -191,12 +191,18 @@ map.on("style.load", () => {
   map.setProjection({ type: "globe" });
   for (const l of map.getStyle().layers) {
     if (l.type === "symbol") map.setLayoutProperty(l.id, "visibility", "none");
-    else if (l.type === "background") map.setPaintProperty(l.id, "background-color", "#141a26");
-    else if (l.type === "fill" && l.id.includes("water")) map.setPaintProperty(l.id, "fill-color", "#05070b");
+    else if (l.type === "background") map.setPaintProperty(l.id, "background-color", "#1c2434");
+    else if (l.type === "fill" && l.id.includes("water")) map.setPaintProperty(l.id, "fill-color", "#04060b");
+    else if (l.id === "boundary_country_outline") map.setLayoutProperty(l.id, "visibility", "none");
+    else if (l.id === "boundary_country_inner") map.setPaintProperty(l.id, "line-color", "#33405a");
   }
-  map.setSky({ "sky-color": "#05070b", "horizon-color": "#1b2a44", "fog-color": "#05070b", "atmosphere-blend": 0.9 });
+  // A thin blue-grey coastline keeps the land readable at thumbnail size.
+  map.addLayer({ id: "coast", type: "line", source: "protomaps", "source-layer": "water", paint: { "line-color": "#4a5d7e", "line-width": 0.9, "line-opacity": 0.9 } }, "boundary_country_inner");
+  map.setSky({ "sky-color": "#05070b", "horizon-color": "#2b4272", "fog-color": "#05070b", "atmosphere-blend": 0.9 });
   map.addSource("lights", { type: "raster", tiles: ["https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png"], tileSize: 256, maxzoom: 8 });
-  map.addLayer({ id: "lights", type: "raster", source: "lights", paint: { "raster-opacity": 0.9, "raster-saturation": -0.3, "raster-contrast": 0.3, "raster-hue-rotate": 0 } });
+  // The city light tiles are opaque, so they sit under the water and the
+  // coastline; a raised black point lets the land read as land.
+  map.addLayer({ id: "lights", type: "raster", source: "lights", paint: { "raster-opacity": 1, "raster-saturation": -0.2, "raster-contrast": 0.35, "raster-brightness-min": 0.11 } }, "water");
   map.addSource("routes", { type: "geojson", data: lines(card.routes) });
   map.addSource("highlight", { type: "geojson", data: lines([card.highlight]) });
   map.addLayer({ id: "glow", type: "line", source: "routes", layout: { "line-cap": "round" }, paint: { "line-color": "#ffad42", "line-width": 9, "line-blur": 7, "line-opacity": 0.35 } });
@@ -270,7 +276,8 @@ async function main() {
     for (const name of names) {
       const tab = await browser.newPage({
         viewport: { width: 1200, height: 630 },
-        deviceScaleFactor: 1,
+        // Drawn at 2x and scaled down, so lines and lights stay sharp.
+        deviceScaleFactor: 2,
       });
       await tab.goto(`http://127.0.0.1:${port}/card/${name}`);
       await tab.waitForFunction(
@@ -284,7 +291,7 @@ async function main() {
       await tab.evaluate(() => document.fonts.ready);
       await tab.waitForTimeout(500);
       const out = path.join(outDir, CARDS[name].file);
-      await tab.screenshot({ path: out });
+      await tab.screenshot({ path: out, scale: "css" });
       await tab.close();
       console.log(`wrote public/og/${CARDS[name].file}`);
       if (name === "home") {
