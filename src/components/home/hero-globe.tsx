@@ -96,7 +96,7 @@ function useDocumentTheme() {
 /** Zoom that keeps the whole globe in view at the current width. */
 function globeZoom() {
   const w = window.innerWidth;
-  return w < 640 ? 1.05 : w < 1024 ? 1.45 : w < 1440 ? 1.85 : 2.05;
+  return w < 640 ? 1.45 : w < 1024 ? 1.7 : w < 1440 ? 2.0 : 2.25;
 }
 
 function useGlobeZoom() {
@@ -257,6 +257,12 @@ function GlobeStyle({
       });
     };
     apply();
+    // Start the attribution folded to its (i) button so it does not sit
+    // across the globe; tapping it still opens the credits.
+    map
+      .getContainer()
+      .querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show")
+      ?.classList.remove("maplibregl-compact-show");
     // The globe never goes idle once it spins, so watch for the first frame
     // whose basemap tiles are all in instead.
     const onRender = () => {
