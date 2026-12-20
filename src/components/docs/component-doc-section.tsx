@@ -35,6 +35,8 @@ import {
   AIRSPACE_DOCS_ZONE_SETS,
   type FlightTimeZonesPlayground,
   TIME_ZONE_DOCS_FLIGHTS,
+  type FlightAltitudeProfilePlayground,
+  ALTITUDE_DOCS_ROUTES,
   type FlightRouteLabelPlayground,
   type FlightRouteLikePlayground,
   type FlightTrackerPlayground,
@@ -220,6 +222,15 @@ const DEFAULT_TIME_ZONES: FlightTimeZonesPlayground = {
   showZones: true,
   hour12: false,
 };
+
+const DEFAULT_ALTITUDE_PROFILE: FlightAltitudeProfilePlayground = {
+  route: "KTM \u2192 PEK",
+  cruiseAltitudeFt: 37000,
+  units: "ft",
+  terrain: true,
+};
+
+const ALTITUDE_CRUISE_OPTIONS = ["31000", "35000", "37000", "39000", "41000"];
 
 function clampNumber(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -1775,6 +1786,66 @@ function FlightTimeZonesDocSection({ component }: { component: ComponentDoc }) {
   );
 }
 
+function FlightAltitudeProfileDocSection({
+  component,
+}: {
+  component: ComponentDoc;
+}) {
+  const [altitude, setAltitude] = useState<FlightAltitudeProfilePlayground>(
+    DEFAULT_ALTITUDE_PROFILE,
+  );
+  const previewArgs = useMemo<ComponentPreviewArgs>(
+    () => ({ id: "flight-altitude-profile", altitude }),
+    [altitude],
+  );
+  const snippet = useMemo(() => buildSnippet(previewArgs), [previewArgs]);
+  const controls = useMemo((): ControlMap => {
+    return {
+      from: {
+        kind: "select",
+        value: altitude.route,
+        onChange: (value) => setAltitude((prev) => ({ ...prev, route: value })),
+        options: Object.keys(ALTITUDE_DOCS_ROUTES),
+      },
+      cruiseAltitudeFt: {
+        kind: "select",
+        value: String(altitude.cruiseAltitudeFt),
+        onChange: (value) =>
+          setAltitude((prev) => ({ ...prev, cruiseAltitudeFt: Number(value) })),
+        options: ALTITUDE_CRUISE_OPTIONS,
+      },
+      units: {
+        kind: "select",
+        value: altitude.units,
+        onChange: (value) =>
+          setAltitude((prev) => ({
+            ...prev,
+            units: value as FlightAltitudeProfilePlayground["units"],
+          })),
+        options: ["ft", "m"],
+      },
+      terrain: booleanControl(altitude.terrain, (value) =>
+        setAltitude((prev) => ({ ...prev, terrain: value })),
+      ),
+    };
+  }, [altitude]);
+
+  return (
+    <DocSectionShell
+      component={component}
+      snippet={snippet}
+      controls={controls}
+      previewArgs={previewArgs}
+      mapCenter={
+        (
+          ALTITUDE_DOCS_ROUTES[altitude.route] ??
+          ALTITUDE_DOCS_ROUTES["KTM \u2192 PEK"]
+        ).center
+      }
+    />
+  );
+}
+
 export function ComponentDocSection({
   component,
 }: {
@@ -1809,6 +1880,8 @@ export function ComponentDocSection({
       return <AirspaceAvoidanceLayerDocSection component={component} />;
     case "flight-time-zones":
       return <FlightTimeZonesDocSection component={component} />;
+    case "flight-altitude-profile":
+      return <FlightAltitudeProfileDocSection component={component} />;
     case "aircraft-trail":
       return <AircraftTrailDocSection component={component} />;
     case "flight-flow":

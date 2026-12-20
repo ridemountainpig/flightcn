@@ -9,6 +9,7 @@ import { WindowViewGuideDemo } from "@/components/recipes/demos/window-view-guid
 import { EtopsDiversionDemo } from "@/components/recipes/demos/etops-diversion-demo";
 import { TimeZoneFlightDemo } from "@/components/recipes/demos/time-zone-flight-demo";
 import { AirspaceAvoidanceDemo } from "@/components/recipes/demos/airspace-avoidance-demo";
+import { AltitudeProfileDemo } from "@/components/recipes/demos/altitude-profile-demo";
 
 export type RecipeStep = {
   title: string;
@@ -1594,6 +1595,150 @@ export function FlightTimeZoneMap() {
           setPlaying(false);
           setProgress(Number(event.target.value) / 1000);
         }}
+      />
+    </div>
+  );
+}`,
+  },
+  {
+    slug: "flight-altitude-profile",
+    title:
+      "Show a Flight's Altitude Profile and the Terrain Below, Linked to the Map, in React",
+    navTitle: "Altitude & Terrain Profile",
+    description:
+      "Add the vertical view a map can't show: FlightAltitudeProfile draws climb, cruise and descent over the ground below, and hovering it moves the aircraft on the map with its altitude, height above the ground and distance to the top of descent.",
+    intro:
+      "A route on a map shows where a flight goes, not how high. FlightAltitudeProfile adds the side view under the map: the aircraft's altitude from takeoff to landing, the terrain along the great circle from Open-Meteo's free elevation API, and the top of climb (TOC) and top of descent (TOD). Move the pointer along it and the aircraft on the map follows, with its altitude above sea level, its height above the ground and how far it is to the top of descent.",
+    keywords: [
+      "flight altitude profile react",
+      "vertical flight profile chart",
+      "terrain elevation along route",
+      "top of descent calculator",
+      "open-meteo elevation api",
+    ],
+    components: [
+      {
+        name: "FlightAltitudeProfile",
+        href: "/docs/flight#flight-altitude-profile",
+      },
+      {
+        name: "FlightAltitudeProfileMarkers",
+        href: "/docs/flight#flight-altitude-profile",
+      },
+      { name: "FlightRoute", href: "/docs/flight#flight-route" },
+    ],
+    installItem: "@flightcn/flight",
+    demo: AltitudeProfileDemo,
+    demoNote:
+      "Hover or drag the profile, or focus it and use the arrow keys: the aircraft on the map follows. Ground elevation comes live from Open-Meteo; the climb and descent are modelled from typical gradients, not a real flight plan.",
+    steps: [
+      {
+        title: "Draw the profile under the map",
+        body: "Give FlightAltitudeProfile the two airports. Without your own altitudes it models a typical flight: a climb of about 3.5 nautical miles per 1,000 ft that is steep at first and levels off at cruise, a level cruise at cruiseAltitudeFt (37,000 ft by default), and a 3° descent, the pilots' 3:1 rule. A short hop that has no room to reach cruise tops out where the climb meets the descent.\n\nThe ground comes from Open-Meteo's elevation API, free and without an API key, at 160 points along the great circle. The runway ends of the profile start from that ground, so a flight into La Paz lands at 13,000 ft.",
+        code: `import { FlightAltitudeProfile } from "@/components/ui/flight";
+
+<FlightAltitudeProfile from="KTM" to="PEK" durationMinutes={330} />`,
+      },
+      {
+        title: "Link it to the map",
+        body: "Keep progress in state. The profile calls onProgressChange as the pointer moves over it, on drag and touch, and on the arrow keys; FlightRoute's animate={{ progress }} puts the aircraft at the same point on the map. Both measure progress by distance along the great circle, so they line up.\n\nFlightAltitudeProfileMarkers marks TOC and TOD on the map and tags the aircraft with its altitude. Pass it the profile from onProfileChange and the tag also shows the height above the ground.",
+        code: `const [progress, setProgress] = useState(0.4);
+const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(null);
+
+<Map center={[101, 29]} zoom={3}>
+  <FlightRoute from="KTM" to="PEK" showAirports animate={{ progress }} />
+  <FlightAltitudeProfileMarkers
+    from="KTM"
+    to="PEK"
+    profile={profile}
+    progress={progress}
+  />
+</Map>
+
+<FlightAltitudeProfile
+  from="KTM"
+  to="PEK"
+  progress={progress}
+  onProgressChange={setProgress}
+  onProfileChange={setProfile}
+/>`,
+      },
+      {
+        title: "Bring your own altitudes and terrain",
+        body: "Pass altitudes, in feet and evenly spaced from takeoff to landing, to draw a recorded track or a flight plan instead of the model; TOC and TOD are found where it levels off. Pass terrain as an array of meters to use your own elevation data, or terrain={false} to leave the ground out and skip the request.",
+        code: `<FlightAltitudeProfile
+  from="SFO"
+  to="DEN"
+  altitudes={recordedTrack.map((point) => point.altitudeFt)}
+  terrain={elevationsInMeters} // or "open-meteo" (default), or false
+  units="m"
+/>`,
+      },
+      {
+        title: "Use the numbers outside React",
+        body: 'getFlightAltitudeProfile returns the samples, TOC, TOD, the highest ground under the route and the lowest clearance in cruise. getAltitudeProfileAt reads any point, and fetchRouteTerrain loads the ground for a route. The helpers module has no "use client", so it also runs on the server.',
+        code: `import {
+  fetchRouteTerrain,
+  getAltitudeProfileAt,
+  getFlightAltitudeProfile,
+} from "@/components/ui/flight-altitude-profile";
+
+const terrain = await fetchRouteTerrain("KTM", "PEK");
+const profile = getFlightAltitudeProfile("KTM", "PEK", { terrain });
+
+profile.topOfDescent.distanceKm;     // where the descent starts
+profile.highestTerrain?.terrainFt;   // the highest ground under the route
+const reading = getAltitudeProfileAt(profile, 0.25);
+reading.clearanceFt;                 // height above the ground
+reading.distanceToDescentKm;         // km left to the top of descent`,
+      },
+    ],
+    fullCode: `"use client";
+
+import { useState } from "react";
+
+import { Map } from "@/components/ui/map";
+import {
+  FlightAltitudeProfile,
+  FlightAltitudeProfileMarkers,
+  FlightRoute,
+  type FlightAltitudeProfileResult,
+} from "@/components/ui/flight";
+
+const FLIGHT = { from: "KTM", to: "PEK", durationMinutes: 330 };
+
+export function FlightAltitudeProfileMap() {
+  const [progress, setProgress] = useState(0.3);
+  const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(
+    null,
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="h-[380px] overflow-hidden rounded-xl">
+        <Map center={[101, 29]} zoom={3}>
+          <FlightRoute
+            from={FLIGHT.from}
+            to={FLIGHT.to}
+            showAirports
+            showLabel
+            animate={{ progress }}
+          />
+          <FlightAltitudeProfileMarkers
+            from={FLIGHT.from}
+            to={FLIGHT.to}
+            profile={profile}
+            progress={progress}
+          />
+        </Map>
+      </div>
+      <FlightAltitudeProfile
+        from={FLIGHT.from}
+        to={FLIGHT.to}
+        durationMinutes={FLIGHT.durationMinutes}
+        progress={progress}
+        onProgressChange={setProgress}
+        onProfileChange={setProfile}
       />
     </div>
   );

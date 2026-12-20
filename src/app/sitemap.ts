@@ -20,6 +20,7 @@ const recipeSlugs = [
   "etops-diversion-map",
   "airspace-avoidance-map",
   "flight-time-zones",
+  "flight-altitude-profile",
 ] as const;
 
 /**
