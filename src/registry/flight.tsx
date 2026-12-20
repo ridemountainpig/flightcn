@@ -2608,3 +2608,30 @@ export type {
   TimeZoneCrossing,
   JetLagTip,
 } from "./flight-time-zones";
+export {
+  FlightAltitudeProfile,
+  FlightAltitudeProfileMarkers,
+} from "./flight-altitude-profile-strip";
+export type {
+  FlightAltitudeProfileProps,
+  FlightAltitudeProfileMarkersProps,
+  AltitudeUnit,
+} from "./flight-altitude-profile-strip";
+export {
+  getFlightAltitudeProfile,
+  getAltitudeProfileAt,
+  fetchTerrainElevation,
+  fetchRouteTerrain,
+  DEFAULT_CRUISE_ALTITUDE_FT,
+  DEFAULT_CLIMB_NM_PER_1000_FT,
+  DEFAULT_DESCENT_NM_PER_1000_FT,
+} from "./flight-altitude-profile";
+export type {
+  AltitudeProfilePhase,
+  AltitudeProfileSample,
+  AltitudeProfilePoint,
+  AltitudeProfileReading,
+  FlightAltitudeProfileOptions,
+  FlightAltitudeProfileResult,
+  FetchTerrainElevationOptions,
+} from "./flight-altitude-profile";

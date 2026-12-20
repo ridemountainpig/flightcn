@@ -1,9 +1,13 @@
+import { useState } from "react";
+
 import {
   AircraftTrail,
   DayNightTerminator,
   WindowViewGuide,
   EtopsLayer,
   FlightAirport,
+  FlightAltitudeProfile,
+  FlightAltitudeProfileMarkers,
   FlightFlow,
   FlightMultiRoute,
   FlightNetwork,
@@ -15,6 +19,8 @@ import {
   FlightTimeZoneStrip,
   FlightTracker,
   JetStreamLayer,
+  type AltitudeUnit,
+  type FlightAltitudeProfileResult,
 } from "@/registry/flight";
 import { SatelliteOrbit, SatelliteOrbits } from "@/registry/satellite-orbit";
 import {
@@ -296,6 +302,105 @@ function timeZoneDocsFlight(play: FlightTimeZonesPlayground) {
   return { ...flight, departure: `${TIME_ZONE_DOCS_DATE}T${play.departure}` };
 }
 
+export type FlightAltitudeProfilePlayground = {
+  /** "KTM → PEK" */
+  route: string;
+  cruiseAltitudeFt: number;
+  units: AltitudeUnit;
+  terrain: boolean;
+};
+
+/** Routes for the altitude profile playground, picked for their terrain. */
+export const ALTITUDE_DOCS_ROUTES: Record<
+  string,
+  {
+    from: string;
+    to: string;
+    durationMinutes: number;
+    center: [number, number];
+  }
+> = {
+  "KTM \u2192 PEK": {
+    from: "KTM",
+    to: "PEK",
+    durationMinutes: 330,
+    center: [101, 29],
+  },
+  "DEL \u2192 LHR": {
+    from: "DEL",
+    to: "LHR",
+    durationMinutes: 560,
+    center: [38, 42],
+  },
+  "SFO \u2192 DEN": {
+    from: "SFO",
+    to: "DEN",
+    durationMinutes: 150,
+    center: [-114, 33],
+  },
+  "LIM \u2192 LPB": {
+    from: "LIM",
+    to: "LPB",
+    durationMinutes: 115,
+    center: [-73, -18],
+  },
+};
+
+function altitudeDocsRoute(play: FlightAltitudeProfilePlayground) {
+  return (
+    ALTITUDE_DOCS_ROUTES[play.route] ?? ALTITUDE_DOCS_ROUTES["KTM \u2192 PEK"]
+  );
+}
+
+/** Profile strip over the map, with the map marker following the pointer. */
+function AltitudeProfilePreview({
+  play,
+}: {
+  play: FlightAltitudeProfilePlayground;
+}) {
+  const route = altitudeDocsRoute(play);
+  const [progress, setProgress] = useState(0.42);
+  const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(
+    null,
+  );
+  return (
+    <>
+      <FlightRoute
+        key={`${route.from}-${route.to}`}
+        from={route.from}
+        to={route.to}
+        showAirports
+        showLabel
+        hoverEffect={false}
+        animate={{ progress }}
+      />
+      <FlightAltitudeProfileMarkers
+        from={route.from}
+        to={route.to}
+        profile={profile}
+        progress={progress}
+        units={play.units}
+      />
+      <div className="pointer-events-none absolute inset-x-2 bottom-2 sm:inset-x-3 sm:bottom-3">
+        <FlightAltitudeProfile
+          from={route.from}
+          to={route.to}
+          durationMinutes={route.durationMinutes}
+          cruiseAltitudeFt={play.cruiseAltitudeFt}
+          units={play.units}
+          terrain={play.terrain ? "open-meteo" : false}
+          progress={progress}
+          onProgressChange={setProgress}
+          onProfileChange={setProfile}
+          compact
+          height={72}
+          className="pointer-events-auto border-black/10 bg-white/95 p-2.5 backdrop-blur sm:p-3"
+        />
+      </div>
+    </>
+  );
+}
+
 export type ComponentPreviewArgs =
   | { id: "flight-airport"; airport: AirportPlayground }
   | { id: "flight-route"; route: FlightRouteLikePlayground }
@@ -312,6 +417,7 @@ export type ComponentPreviewArgs =
   | { id: "aircraft-trail"; trail: AircraftTrailPlayground }
   | { id: "flight-flow"; flow: FlightFlowPlayground }
   | { id: "flight-time-zones"; timeZones: FlightTimeZonesPlayground }
+  | { id: "flight-altitude-profile"; altitude: FlightAltitudeProfilePlayground }
   | { id: "satellite-orbit"; satellite: SatelliteOrbitPlayground }
   | { id: "satellite-orbits"; satellites: SatelliteOrbitPlayground };
 
@@ -320,6 +426,8 @@ export function renderComponentPreview(
   allowMotion = true,
 ) {
   switch (args.id) {
+    case "flight-altitude-profile":
+      return <AltitudeProfilePreview play={args.altitude} />;
     case "flight-time-zones": {
       const flight = timeZoneDocsFlight(args.timeZones);
       return (
@@ -674,6 +782,60 @@ export function renderComponentPreview(
 
 export function buildSnippet(args: ComponentPreviewArgs): string {
   switch (args.id) {
+    case "flight-altitude-profile": {
+      const route = altitudeDocsRoute(args.altitude);
+      const { cruiseAltitudeFt, units, terrain } = args.altitude;
+      const center = route.center.join(", ");
+      return `import { useState } from "react";
+${withSnippetImports(
+  [
+    "FlightAltitudeProfile",
+    "FlightAltitudeProfileMarkers",
+    "FlightRoute",
+    "type FlightAltitudeProfileResult",
+  ],
+  "@/components/ui/flight",
+  `const [progress, setProgress] = useState(0.4);
+const [profile, setProfile] = useState<FlightAltitudeProfileResult | null>(null);
+
+<>
+  <Map center={[${center}]} zoom={2.6}>
+    <FlightRoute from="${route.from}" to="${route.to}" showAirports showLabel animate={{ progress }} />
+    <FlightAltitudeProfileMarkers
+      from="${route.from}"
+      to="${route.to}"
+      profile={profile}
+      progress={progress}${
+        units === "m"
+          ? `
+      units="m"`
+          : ""
+      }
+    />
+  </Map>
+
+  <FlightAltitudeProfile
+    from="${route.from}"
+    to="${route.to}"
+    durationMinutes={${route.durationMinutes}}
+    cruiseAltitudeFt={${cruiseAltitudeFt}}${
+      terrain
+        ? ""
+        : `
+    terrain={false}`
+    }${
+      units === "m"
+        ? `
+    units="m"`
+        : ""
+    }
+    progress={progress}
+    onProgressChange={setProgress}
+    onProfileChange={setProfile}
+  />
+</>`,
+)}`;
+    }
     case "flight-time-zones": {
       const flight = timeZoneDocsFlight(args.timeZones);
       const { showDateLine, showZones, hour12 } = args.timeZones;
