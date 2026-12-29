@@ -389,6 +389,14 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     }
 
     const requests = styleRequestsRef.current;
+    // Back to a style that is still on its way: wait for that one. It also
+    // means that an error's URL names one request only.
+    const underway = requests.find(({ style }) => style === newStyle);
+    if (underway) {
+      pendingStyleRef.current = underway;
+      latestStyleRef.current = underway;
+      return;
+    }
     const request: StyleRequest = {
       style: newStyle,
       settle: (failed) => {
