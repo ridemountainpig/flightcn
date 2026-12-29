@@ -16,7 +16,6 @@ import { preconnect } from "react-dom";
 
 import { AppHeader } from "@/components/app-header";
 import type {
-  EtopsRouteAnalysis,
   FlightChaseCameraMode,
   RouteWindComparison,
 } from "@/registry/flight";
@@ -24,19 +23,16 @@ import type {
 import { Camera, wrapLng } from "./camera";
 import {
   clock,
+  DAY,
   playhead,
   prefersReducedMotion,
   useProgress,
   type LngLat,
 } from "./clock";
 import { CodePanel } from "./code-panel";
-import { flightInstallItem } from "./home-config";
-import { InstallCommandCopy } from "./install-command-copy";
 import {
   DEFAULT_LAYERS,
   departureOf,
-  ETOPS_LIMITS,
-  ETOPS_ROUTES,
   exploreShot,
   isWide,
   LAYERS,
@@ -76,39 +72,6 @@ const RIDE_MODES: readonly { id: FlightChaseCameraMode; name: string }[] = [
   { id: "chase", name: "Chase" },
   { id: "orbit", name: "Orbit" },
   { id: "forward", name: "Forward" },
-];
-
-const DESTINATIONS = [
-  {
-    href: "/recipes",
-    title: "Recipes",
-    body: "Real flight features, built step by step.",
-  },
-  {
-    href: "/blocks",
-    title: "Blocks",
-    body: "Dashboards, boards and pickers to install and restyle.",
-  },
-  {
-    href: "/playground",
-    title: "Playground",
-    body: "Stack layers, tune every prop, copy the code.",
-  },
-  {
-    href: "/passport",
-    title: "Flight Passport",
-    body: "Turn your flights into a lifetime map to share.",
-  },
-  {
-    href: "/airports",
-    title: "Airports",
-    body: "Look up a code by city or country, then use it as a prop.",
-  },
-  {
-    href: "/docs",
-    title: "Docs",
-    body: "Every component, with a live preview and its props.",
-  },
 ];
 
 function formatMinutes(minutes: number) {
@@ -276,9 +239,10 @@ function RideControls({
 
 /**
  * The home page: one globe fixed behind the whole page. The section in the
- * middle of the screen owns its camera, its clock and its layers.
+ * middle of the screen owns its camera, its clock and its layers. The
+ * children follow on solid ground, over the globe.
  */
-export function HomeExperience({ footer }: { footer: ReactNode }) {
+export function HomeExperience({ children }: { children: ReactNode }) {
   preconnect("https://basemaps.cartocdn.com", { crossOrigin: "anonymous" });
   preconnect("https://tiles.basemaps.cartocdn.com", {
     crossOrigin: "anonymous",
@@ -289,6 +253,9 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const camera = useRef<Camera | null>(null);
   const [scene, setScene] = useState<SceneId>("hero");
+  /** The solid part of the page is in view, or hides the globe completely. */
+  const [reached, setReached] = useState(false);
+  const [covered, setCovered] = useState(false);
   const [explore, setExplore] = useState(false);
   const [settled, setSettled] = useState(false);
   const [spun, setSpun] = useState(false);
@@ -298,9 +265,6 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
   const [winds, setWinds] = useState<Record<string, RouteWindComparison>>({});
   const [windFailed, setWindFailed] = useState(false);
   const [windAttempt, setWindAttempt] = useState(0);
-  const [etopsRoute, setEtopsRoute] = useState(ETOPS_ROUTES[0]);
-  const [etopsMinutes, setEtopsMinutes] = useState<number>(180);
-  const [etops, setEtops] = useState<EtopsRouteAnalysis | null>(null);
   const [ride, setRide] = useState<RideFlight | null>(null);
   const [rideMode, setRideMode] = useState<FlightChaseCameraMode>("chase");
   const [rideLocked, setRideLocked] = useState(true);
@@ -308,6 +272,13 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
   const busy = explore || riding;
 
   useEffect(() => clock.start(), []);
+  useEffect(
+    () => () => {
+      camera.current?.stop();
+      camera.current = null;
+    },
+    [],
+  );
 
   const onReady = useCallback((next: MapLibreMap) => setMap(next), []);
   const onWinds = useCallback(
@@ -326,45 +297,76 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
       ? nightFlight.center
       : scene === "wind"
         ? windRoute.center
-        : scene === "etops"
-          ? etopsRoute.center
-          : null;
+        : null;
   const [focusLng, focusLat] = focus ?? [null, null];
 
   const frame = useCallback(
-    (ms: number) => {
+    (jump = false) => {
       const cam = camera.current;
       if (!cam) return;
       const at: LngLat | null =
         focusLng === null || focusLat === null ? null : [focusLng, focusLat];
-      setSettled(false);
-      cam.go(shotFor(scene, at, cam.shot.center), ms, {
-        drift: scene === "hero" ? HERO_DRIFT : scene === "orbit" ? 3 : 0,
+      const shot = shotFor(scene, at, cam.shot.center);
+      const options = {
+        drift: scene === "hero" ? HERO_DRIFT : 0,
         onArrive: () => setSettled(true),
-      });
+      };
+      setSettled(false);
+      if (jump) cam.go(shot, 0, options);
+      else cam.follow(shot, options);
     },
     [scene, focusLng, focusLat],
   );
 
   // The section in the middle of the screen owns the camera.
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) setScene(entry.target.id as SceneId);
-        }
+        const entry = entries.findLast((each) => each.isIntersecting);
+        if (!entry) return;
+        // A jump down the page passes sections it should not stop to draw.
+        clearTimeout(timer);
+        timer = setTimeout(() => setScene(entry.target.id as SceneId), 90);
       },
       { rootMargin: "-50% 0px -50% 0px" },
     );
     document
       .querySelectorAll(".home-section")
       .forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, []);
+
+  // Once the page has scrolled over the globe, nothing on it needs to run.
+  const ground = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = ground.current;
+    if (!element) return;
+    const watch = (set: (on: boolean) => void, rootMargin: string) => {
+      const observer = new IntersectionObserver(
+        ([entry]) => set(entry.isIntersecting),
+        { rootMargin },
+      );
+      observer.observe(element);
+      return observer;
+    };
+    const observers = [
+      watch(setReached, "0px 0px -10% 0px"),
+      watch(setCovered, "0px 0px -100% 0px"),
+    ];
+    return () => observers.forEach((observer) => observer.disconnect());
   }, []);
 
   // Fly to each section, and back to it after Explore or a flight.
   useEffect(() => {
     if (!map || busy) return;
+    if (covered) {
+      camera.current?.stop();
+      return;
+    }
     if (!camera.current) {
       const shot = shotFor(scene, null, [126, 24]);
       camera.current = new Camera(map, {
@@ -374,10 +376,9 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
       });
       clock.run(Date.now(), 1800, { from: Date.now() - 8 * HOUR, live: true });
     }
-    // Let a fast scroll settle before flying anywhere.
-    const timer = setTimeout(() => frame(2000), 120);
-    return () => clearTimeout(timer);
-  }, [map, busy, frame, scene]);
+    const id = requestAnimationFrame(() => frame());
+    return () => cancelAnimationFrame(id);
+  }, [map, busy, covered, frame, scene]);
 
   // Each section starts at an hour that shows what it is about.
   const started = useRef<SceneId>("hero");
@@ -385,26 +386,27 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
     if (!map || busy || started.current === scene) return;
     started.current = scene;
     if (scene === "hero") clock.goLive(1800);
-    else if (scene === "code") clock.run(clock.solar(168, 17.4), 2000);
-    else if (scene === "wind") clock.run(clock.solar(178, 14), 2000);
-    else if (scene === "etops") clock.run(clock.solar(-154, 13), 2000);
-    else if (scene === "ride") clock.run(clock.solar(150, 20), 2000);
-    else if (scene === "start") clock.run(clock.solar(121, 21), 2000);
+    else if (scene === "code") clock.run(clock.solar(168, 17.4), 1600);
+    else if (scene === "wind") clock.run(clock.solar(178, 14), 1600);
+    else if (scene === "ride") clock.run(clock.solar(150, 20), 1600);
   }, [map, busy, scene]);
 
   // An overnight flight plays itself once; then the rail is yours.
   useEffect(() => {
     if (!map || busy || scene !== "night") return;
     const departure = departureOf(nightFlight, Date.now());
-    clock.set(departure);
-    const timer = setTimeout(
-      () =>
-        clock.run(
-          departure + nightFlight.minutes * 60_000 * nightFlight.rest,
-          7000,
-        ),
-      1400,
-    );
+    // Turn to the hour of departure first, skipping any whole days between.
+    clock.run(departure, 1200, {
+      from: departure + ((clock.time - departure) % DAY),
+    });
+    const timer = setTimeout(() => {
+      // Someone took the time rail meanwhile; it is theirs.
+      if (clock.live || clock.time !== departure) return;
+      clock.run(
+        departure + nightFlight.minutes * 60_000 * nightFlight.rest,
+        7000,
+      );
+    }, 1400);
     return () => clearTimeout(timer);
   }, [map, busy, scene, nightFlight]);
 
@@ -414,7 +416,7 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
       // Phones resize when the address bar hides; only width matters there.
       if (window.innerWidth === width && !isWide()) return;
       width = window.innerWidth;
-      if (!busy) frame(0);
+      if (!busy) frame(true);
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -493,13 +495,19 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
       setRide(null);
     };
     const canvas = map.getCanvasContainer();
-    const grab = () => camera.current?.stop();
+    const grab = () => {
+      camera.current?.stop();
+      setSettled(true);
+    };
+    // Lets the keyboard reach the map while it is what the page is about.
+    map.getCanvas().tabIndex = 0;
     canvas.addEventListener("pointerdown", grab);
     canvas.addEventListener("wheel", grab, { passive: true });
     window.addEventListener("keydown", onKey);
     return () => {
       root.classList.remove("home-busy");
       gestures.forEach((gesture) => gesture.disable());
+      map.getCanvas().tabIndex = -1;
       canvas.removeEventListener("pointerdown", grab);
       canvas.removeEventListener("wheel", grab);
       window.removeEventListener("keydown", onKey);
@@ -515,7 +523,7 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
     opener.current = event.currentTarget;
     setExplore(true);
     setSettled(false);
-    cam.go(exploreShot(cam.shot.center), 1100, {
+    cam.follow(exploreShot(cam.shot.center), {
       onArrive: () => setSettled(true),
     });
     requestAnimationFrame(() => exit.current?.focus({ preventScroll: true }));
@@ -554,6 +562,13 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
   }, [map]);
 
   const wind = winds[windRoute.id];
+  // The route's own forecast reports no failure, so stop waiting for it.
+  const waiting = scene === "wind" && !busy && !wind && !windFailed;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setWindFailed(true), 15_000);
+    return () => clearTimeout(timer);
+  }, [waiting, windRoute]);
 
   return (
     <div className={`${display.variable} home`}>
@@ -561,32 +576,35 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
         ref={stage}
         className="home-stage"
         data-ready={map ? "" : undefined}
+        data-covered={covered ? "" : undefined}
         aria-hidden={busy ? undefined : true}
       >
         <Stars />
         <HomeGlobe
           scene={scene}
           explore={explore}
+          covered={covered}
           settled={settled}
           layers={layers}
           nightFlight={nightFlight}
           windRoute={windRoute}
           windAttempt={windAttempt}
-          etopsRoute={etopsRoute}
-          etopsMinutes={etopsMinutes}
           ride={ride}
           rideMode={rideMode}
           rideLocked={rideLocked}
           onReady={onReady}
           onWinds={onWinds}
           onWindStatus={onWindStatus}
-          onEtops={setEtops}
           onRideLockedChange={setRideLocked}
         />
       </div>
-      <div className="home-scrim" data-scene={scene} aria-hidden="true" />
+      <div className="home-scrim" aria-hidden="true" />
 
-      <div className="home-header" inert={busy}>
+      <div
+        className="home-header"
+        data-solid={covered ? "" : undefined}
+        inert={busy}
+      >
         <AppHeader className="border-0" />
       </div>
 
@@ -626,8 +644,8 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
                 <a className="home-chip" href="#wind">
                   Jet stream map
                 </a>
-                <a className="home-chip" href="#etops">
-                  Dispatch tool
+                <a className="home-chip" href="#showcase">
+                  All examples
                 </a>
               </div>
             </nav>
@@ -703,57 +721,10 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
               "Loading the wind forecast…"
             )}
             {windFailed
-              ? " The wind map didn’t load. Wait a minute, then pick an ocean to try again."
+              ? " The wind forecast didn’t load. Wait a minute, then pick an ocean to try again."
               : null}
           </p>
           <Link className="home-more" href="/recipes/jet-stream-flight-map">
-            Build this map
-          </Link>
-        </Section>
-
-        <Section id="etops" title="Keep an airport in reach">
-          <p>
-            For dispatch and planning. A twin-engine aircraft must stay within
-            its approved time of an airport it can divert to. Red marks where it
-            can’t.
-          </p>
-          <div className="home-choices" role="group" aria-label="Route">
-            {ETOPS_ROUTES.map((route) => (
-              <Choice
-                key={route.id}
-                pressed={route.id === etopsRoute.id}
-                onClick={() => setEtopsRoute(route)}
-              >
-                {route.name}
-              </Choice>
-            ))}
-          </div>
-          <div
-            className="home-choices"
-            role="group"
-            aria-label="Approved diversion time"
-          >
-            {ETOPS_LIMITS.map((minutes) => (
-              <Choice
-                key={minutes}
-                pressed={minutes === etopsMinutes}
-                onClick={() => setEtopsMinutes(minutes)}
-              >
-                {minutes} min
-              </Choice>
-            ))}
-          </div>
-          {etops?.worst ? (
-            <p className="home-readout" aria-live="polite">
-              The farthest point is{" "}
-              <strong>{formatMinutes(etops.worst.diversionMinutes)}</strong>{" "}
-              from an airport.{" "}
-              {etops.compliant
-                ? "The whole route is within the limit."
-                : "This route needs a longer approval or a detour."}
-            </p>
-          ) : null}
-          <Link className="home-more" href="/recipes/etops-diversion-map">
             Build this map
           </Link>
         </Section>
@@ -781,54 +752,15 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
           </Link>
         </Section>
 
-        <Section id="orbit" title="Go above the traffic">
-          <p>
-            For satellite maps. A second component draws orbits, ground tracks
-            and moving satellites on the same globe.
-          </p>
-          <div className="home-actions">
-            <Link
-              href="/satellite-playground"
-              className="home-button home-quiet pressable"
-            >
-              Open the satellite playground
-            </Link>
-          </div>
-        </Section>
-
-        <section id="start" className="home-section">
-          <div className="home-copy">
-            <h2>Your first route is one command away</h2>
-            <InstallCommandCopy
-              item={flightInstallItem}
-              className="home-install"
-            />
-            <ul className="home-links">
-              {DESTINATIONS.map(({ href, title, body }) => (
-                <li key={href}>
-                  <Link href={href}>{title}</Link>
-                  <span>{body}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="home-fine">
-              Built on <a href="https://www.mapcn.dev/">mapcn</a> and{" "}
-              <a href="https://maplibre.org/">MapLibre GL</a>. Basemap by CARTO
-              and OpenStreetMap, city lights by NASA Black Marble, wind by NOAA
-              through Open-Meteo.
-            </p>
-          </div>
-        </section>
-      </div>
-
-      <div className="home-footer" inert={busy}>
-        <div className="site-shell">{footer}</div>
+        <div ref={ground} className="home-ground">
+          <div className="site-shell">{children}</div>
+        </div>
       </div>
 
       {map && !busy ? (
         <p
           className="home-hint"
-          data-on={scene === "hero" && !spun ? "" : undefined}
+          data-on={scene === "hero" && !reached && !spun ? "" : undefined}
           aria-hidden="true"
         >
           Drag to spin the globe
@@ -895,9 +827,7 @@ export function HomeExperience({ footer }: { footer: ReactNode }) {
         />
       ) : null}
 
-      {map &&
-      !riding &&
-      (explore || (scene !== "hero" && scene !== "start")) ? (
+      {map && !riding && (explore || (scene !== "hero" && !reached)) ? (
         <TimeRail getCenter={getCenter} />
       ) : null}
     </div>

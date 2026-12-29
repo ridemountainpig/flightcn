@@ -35,6 +35,9 @@ html.home-busy body {
   cursor: grab;
   touch-action: pan-y;
 }
+.home-stage[data-covered] {
+  visibility: hidden;
+}
 .home-stage[data-drag] {
   cursor: grabbing;
 }
@@ -99,6 +102,23 @@ html:not(.home-busy)
   filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.6));
 }
 
+/* Scenes fade over each other; the map's own lines take the same 300 ms. */
+.home-stage :is(.home-airport, .home-airport-label, .home-plane) {
+  animation: home-appear 320ms ease both;
+}
+.home-stage :is(.home-airport, .home-airport-label, .home-plane) {
+  transition: opacity 300ms ease;
+}
+.home-stage .home-gone {
+  animation: none;
+  opacity: 0;
+}
+@keyframes home-appear {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Shade only where words sit, so the globe keeps its contrast. */
 .home-scrim {
   position: fixed;
@@ -111,9 +131,6 @@ html:not(.home-busy)
     transparent 54%
   );
   transition: opacity 600ms ease;
-}
-.home-scrim[data-scene="start"] {
-  background: color-mix(in srgb, var(--ground) 58%, transparent);
 }
 html.home-busy .home-scrim {
   opacity: 0;
@@ -129,6 +146,10 @@ html.home-busy .home-scrim {
   pointer-events: none;
   transition: opacity 300ms ease;
 }
+.home-header[data-solid] {
+  background: var(--ground);
+  box-shadow: 0 1px 0 var(--line);
+}
 .home-header :is(a, button) {
   pointer-events: auto;
 }
@@ -139,15 +160,26 @@ html.home-busy .home-scrim {
   outline: none;
   transition: opacity 300ms ease;
 }
-.home-footer {
+/* Solid page over the globe, for the sections with maps of their own. */
+.home-ground {
   position: relative;
-  z-index: 6;
   background: var(--ground);
+  pointer-events: auto;
 }
-.home-footer footer {
-  margin-top: 0;
+/* Line its edges up with the header and the copy above. */
+.home-ground > .site-shell {
+  max-width: 1840px;
+  padding-inline: var(--gutter);
 }
-html.home-busy :is(.home-main, .home-header, .home-footer) {
+.home-ground::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 26svh;
+  background: linear-gradient(transparent, var(--ground));
+  pointer-events: none;
+}
+html.home-busy :is(.home-main, .home-header) {
   opacity: 0;
 }
 .home-section {
@@ -220,13 +252,6 @@ html.home-busy :is(.home-main, .home-header, .home-footer) {
   font-weight: 600;
   color: var(--color-orange-700);
 }
-.home-copy > .home-fine {
-  max-width: 68ch;
-  margin-top: 32px;
-  font-size: 14px;
-  color: var(--soft);
-}
-.home-fine a,
 .home-more,
 .home-code-foot a {
   text-decoration: underline;
@@ -298,7 +323,7 @@ html.home-busy :is(.home-main, .home-header, .home-footer) {
   .home-button:not(.home-quiet):hover {
     background: var(--color-slate-800);
   }
-  :is(.home-fine a, .home-more, .home-code-foot a):hover {
+  :is(.home-more, .home-code-foot a):hover {
     text-decoration-color: currentColor;
   }
 }
@@ -431,43 +456,6 @@ html.home-busy :is(.home-main, .home-header, .home-footer) {
   align-items: center;
 }
 
-/* ---- Last section ---- */
-#start {
-  min-height: 100svh;
-}
-#start .home-copy {
-  position: static;
-  justify-content: flex-start;
-  width: min(100%, 1080px);
-  padding-top: 16svh;
-  padding-bottom: 12svh;
-}
-.home-install {
-  width: min(100%, 520px);
-  margin-top: 28px;
-}
-.home-links {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 26px 40px;
-  width: 100%;
-  margin-top: 44px;
-}
-.home-links a {
-  font-size: 17px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--color-slate-400);
-  text-underline-offset: 4px;
-}
-.home-links span {
-  display: block;
-  margin-top: 4px;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--color-slate-700);
-}
-
 /* ---- Time rail ---- */
 .home-rail {
   position: fixed;
@@ -478,6 +466,7 @@ html.home-busy :is(.home-main, .home-header, .home-footer) {
   align-items: center;
   gap: 18px;
   height: var(--rail);
+  animation: home-appear 300ms ease both;
   padding: 0 var(--gutter) env(safe-area-inset-bottom, 0px);
   background: linear-gradient(
     transparent,
@@ -675,9 +664,6 @@ html.home-busy :is(.home-main, .home-header, .home-footer) {
       color-mix(in srgb, var(--ground) 94%, transparent)
     );
   }
-  .home-scrim[data-scene="start"] {
-    background: color-mix(in srgb, var(--ground) 72%, transparent);
-  }
   .home-copy,
   #hero .home-copy {
     justify-content: flex-end;
@@ -762,6 +748,21 @@ html.home-busy :is(.home-main, .home-header, .home-footer) {
     display: none;
   }
 }
+/* Short windows: a tighter code panel, clear of the time rail. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .home-code {
+    margin-top: 16px;
+  }
+  .home-code-lines {
+    padding: 8px;
+  }
+  .home-code-lines button {
+    min-height: 34px;
+  }
+  .home-copy {
+    padding-top: 76px;
+  }
+}
 @media (max-width: 899px) and (max-height: 700px) {
   .home-uses {
     display: none;
@@ -773,5 +774,9 @@ html.home-busy :is(.home-main, .home-header, .home-footer) {
   }
   .home :is(*, ::before, ::after) {
     transition-duration: 0.01ms !important;
+  }
+  .home-rail,
+  .home-stage :is(.home-airport, .home-airport-label, .home-plane) {
+    animation: none;
   }
 }

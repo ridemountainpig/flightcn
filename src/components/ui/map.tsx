@@ -197,6 +197,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   const [isLoaded, setIsLoaded] = useState(false);
   const [isStyleLoaded, setIsStyleLoaded] = useState(false);
   const currentStyleRef = useRef<MapStyleOption | null>(null);
+  /** A new style was asked for and has not arrived yet. */
+  const stylePendingRef = useRef(false);
   const styleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const internalUpdateRef = useRef(false);
   const resolvedTheme = useResolvedTheme(themeProp);
@@ -271,6 +273,9 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       // This is a workaround to avoid race conditions with the style loading
       // else we have to force update every layer on setStyle change
       styleTimeoutRef.current = setTimeout(() => {
+        // Layers cleaned up during a theme change also fire this event, while
+        // the new style is still on its way. It fires again once that is in.
+        if (stylePendingRef.current || !map.getStyle()) return;
         setIsStyleLoaded(true);
         if (projection) {
           map.setProjection(projection);
@@ -344,7 +349,17 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     currentStyleRef.current = newStyle;
     setIsStyleLoaded(false);
 
-    mapInstance.setStyle(newStyle, { diff: true });
+    stylePendingRef.current = true;
+    mapInstance.setStyle(newStyle, {
+      diff: true,
+      // Called when the new style has arrived and is about to be applied.
+      transformStyle: (_previous, next) => {
+        if (currentStyleRef.current === newStyle) {
+          stylePendingRef.current = false;
+        }
+        return next;
+      },
+    });
   }, [mapInstance, resolvedTheme, mapStyles, clearStyleTimeout]);
 
   // Keep projection in sync with prop changes after the map is created.

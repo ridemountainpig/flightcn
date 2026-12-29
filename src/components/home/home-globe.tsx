@@ -6,32 +6,30 @@ import { useReducedMotion } from "framer-motion";
 
 import { Map, useMap } from "@/components/ui/map";
 import {
-  DayNightTerminator,
   EtopsLayer,
   FlightChaseCamera,
+  FlightAirport,
   FlightRoute,
-  FlightRoutes,
   FlightTracker,
   JetStreamLayer,
-  NightLightsLayer,
-  type EtopsRouteAnalysis,
   type FlightChaseCameraMode,
   type RouteWindComparison,
   type WindField,
 } from "@/registry/flight";
-import { SatelliteOrbit, SatelliteOrbits } from "@/registry/satellite-orbit";
+import { SatelliteOrbit } from "@/registry/satellite-orbit";
 
-import { useCoarseTime, useProgress, useTime } from "./clock";
+import { DAY, useProgress, useTime } from "./clock";
+import { Fade } from "./fade";
 import { mapStyles } from "./home-config";
 import { NavLightsPlane } from "./nav-lights-plane";
+import { NightSky } from "./night-sky";
+import { RouteLines } from "./route-lines";
 import {
-  departureOf,
   NETWORK,
   progressAt,
   RIDES,
   TRAFFIC,
   WIND_ROUTES,
-  type EtopsRoute,
   type Layers,
   type NightFlight,
   type RideFlight,
@@ -43,19 +41,33 @@ type Theme = "light" | "dark";
 
 const GLOBE = { type: "globe" } as const;
 
+/**
+ * One basemap for both themes, recoloured below. Changing styles would drop
+ * every layer and tile, so the theme toggle would blank the globe.
+ */
+const BASEMAP_STYLES = { dark: mapStyles.dark, light: mapStyles.dark };
+const BORDERS = new Set(["boundary_country_inner", "boundary_state"]);
+
 /** Per theme: the globe's ground, water, atmosphere, night and routes. */
 const LOOK = {
   dark: {
     land: "#33435f",
     water: "#101b30",
+    border: "#5d6b84",
     sky: { sky: "#05070b", horizon: "#3b6fb5", fog: "#05070b" },
-    night: "#02040a",
-    nightOpacity: 0.86,
+    night: {
+      color: "#02040a",
+      opacity: 0.86,
+      dusk: "#ff8a4c",
+      duskOpacity: 0.05,
+      lights: "#ffd27a",
+    },
     route: "#ffad42",
     highlight: "#ffd08a",
     remaining: "#7f8ca3",
     glow: 0.16,
-    lights: "#ffd27a",
+    airport: "#ffe2b0",
+    airportRing: "#05070b",
     wind: "#e8f1ff",
     etops: "#38bdf8",
     warning: "#ff5a5f",
@@ -63,14 +75,21 @@ const LOOK = {
   light: {
     land: "#ffffff",
     water: "#cdd8e5",
+    border: "#dfd5d4",
     sky: { sky: "#f6f7f9", horizon: "#b9c9dc", fog: "#f6f7f9" },
-    night: "#1c3768",
-    nightOpacity: 0.42,
+    night: {
+      color: "#1c3768",
+      opacity: 0.44,
+      dusk: "#ff9a5c",
+      duskOpacity: 0.16,
+      lights: "#c2570a",
+    },
     route: "#d9730d",
     highlight: "#b45309",
     remaining: "#8d96a3",
     glow: 0.2,
-    lights: "#c2570a",
+    airport: "#c2410c",
+    airportRing: "#ffffff",
     wind: "#0f172a",
     etops: "#0284c7",
     warning: "#dc2626",
@@ -78,17 +97,21 @@ const LOOK = {
 } as const;
 type Look = (typeof LOOK)[Theme];
 
-/** Eight minutes is two degrees of sun, a third of a twilight step. */
-const TWILIGHT_OFFSETS = [-480_000, 0, 480_000];
-
-const ORBITS = [
-  { inclination: 51.6, ascendingNode: -28, name: "ISS" },
-  { inclination: 97.4, ascendingNode: 38, name: "NOAA-20" },
-  { inclination: 53, ascendingNode: -120, name: "Starlink" },
-];
+/** The hero's own flight, drawn brighter than the network. */
+const FEATURED = [{ from: "TPE", to: "SFO" }] as const;
+const RIDE_AIRPORTS = [...new Set(RIDES.flatMap(({ from, to }) => [from, to]))];
 
 const airportDot = <span aria-hidden="true" className="home-airport" />;
-const labelClass = "home-airport-label";
+const airportGone = (
+  <span aria-hidden="true" className="home-airport home-gone" />
+);
+/** Airports that come and go with their scene's lines. */
+const airportLook = (shown: boolean) => ({
+  labelClassName: shown ? "home-airport-label" : "home-airport-label home-gone",
+  markerContent: shown ? airportDot : airportGone,
+});
+const planeClass = (shown: boolean) =>
+  shown ? "home-plane" : "home-plane home-gone";
 
 function readTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
@@ -123,15 +146,18 @@ function GlobeStyle({
   useEffect(() => {
     if (!map || !isLoaded) return;
     const apply = () => {
-      for (const layer of map.getStyle().layers ?? []) {
-        if (layer.type === "symbol") {
-          map.setLayoutProperty(layer.id, "visibility", "none");
-        } else if (layer.type === "background") {
+      for (const layer of map.getStyle()?.layers ?? []) {
+        // The basemap is the only vector source; scenes keep their colours.
+        if (layer.type === "background") {
           map.setPaintProperty(layer.id, "background-color", look.land);
-        } else if (layer.type === "fill" && layer.id.includes("water")) {
+        } else if (map.getSource(layer.source)?.type !== "vector") {
+          continue;
+        } else if (layer.id === "water") {
           map.setPaintProperty(layer.id, "fill-color", look.water);
-        } else if (layer.type === "fill") {
-          // Parks and forests read as stray patches on the recoloured land.
+        } else if (BORDERS.has(layer.id)) {
+          map.setPaintProperty(layer.id, "line-color", look.border);
+        } else {
+          // Roads, parks and labels read as stray marks at this distance.
           map.setLayoutProperty(layer.id, "visibility", "none");
         }
       }
@@ -151,44 +177,8 @@ function GlobeStyle({
     // The stage is decoration for screen readers until Explore opens it.
     map.getCanvas().tabIndex = -1;
     onReady(map);
-    map.on("style.load", apply);
-    return () => {
-      map.off("style.load", apply);
-    };
   }, [map, isLoaded, look, onReady]);
   return null;
-}
-
-/** Night and city lights: always mounted, so they sit under every scene. */
-function Sky({
-  look,
-  night,
-  lights,
-}: {
-  look: Look;
-  night: boolean;
-  lights: boolean;
-}) {
-  const time = useTime();
-  // Each step repaints a world image, so the lights follow in small steps.
-  const lightsTime = useCoarseTime(160);
-  return (
-    <>
-      {/* Three shades a few minutes apart turn the twilight steps into a
-          soft edge; together they add up to the look's opacity. */}
-      {TWILIGHT_OFFSETS.map((offset) => (
-        <DayNightTerminator
-          key={offset}
-          time={time + offset}
-          color={look.night}
-          opacity={night ? 1 - (1 - look.nightOpacity) ** (1 / 3) : 0}
-          showLine={false}
-          showSun={false}
-        />
-      ))}
-      <NightLightsLayer time={lightsTime} opacity={lights ? 1 : 0} />
-    </>
-  );
 }
 
 function Plane({
@@ -197,12 +187,14 @@ function Plane({
   look,
   duration,
   size = 24,
+  shown,
 }: {
   from: string;
   to: string;
   look: Look;
   duration: number;
   size?: number;
+  shown: boolean;
 }) {
   return (
     <FlightRoute
@@ -217,50 +209,54 @@ function Plane({
         duration,
         icon: <NavLightsPlane />,
         iconSize: size,
-        iconClassName: "home-plane",
+        iconClassName: planeClass(shown),
       }}
     />
   );
 }
 
 /** The world network of the first screen, with a few planes on it. */
-function Network({ look, moving }: { look: Look; moving: boolean }) {
+function Network({
+  look,
+  moving,
+  shown,
+}: {
+  look: Look;
+  moving: boolean;
+  shown: boolean;
+}) {
   return (
     <>
-      {/* A wide, faint copy under each line reads as a glow. */}
-      <FlightRoutes
+      <RouteLines
         routes={NETWORK}
         color={look.route}
-        width={9}
-        opacity={look.glow}
-        interactive={false}
-        hoverEffect={false}
-      />
-      <FlightRoutes
-        routes={NETWORK}
-        color={look.route}
+        glow={look.glow}
         width={1.6}
-        opacity={1}
-        interactive={false}
-        hoverEffect={false}
-        showAirports
-        markerContent={airportDot}
+        airportColor={look.airport}
+        airportRing={look.airportRing}
+        shown={shown}
+      />
+      <RouteLines
+        routes={FEATURED}
+        color={look.highlight}
+        glow={look.glow}
+        width={2.2}
+        airportColor={look.airport}
+        airportRing={look.airportRing}
+        shown={shown}
       />
       <FlightRoute
         from="TPE"
         to="SFO"
-        color={look.highlight}
-        width={2.2}
-        opacity={1}
+        width={0}
+        opacity={0}
         interactive={false}
         hoverEffect={false}
-        showAirports
-        markerContent={airportDot}
         animate={{
           ...(moving ? { duration: 18000 } : { progress: 0.42 }),
           icon: <NavLightsPlane blinking={moving} />,
           iconSize: 34,
-          iconClassName: "home-plane",
+          iconClassName: planeClass(shown),
         }}
       />
       {moving
@@ -268,6 +264,7 @@ function Network({ look, moving }: { look: Look; moving: boolean }) {
             <Plane
               key={`${flight.from}-${flight.to}`}
               look={look}
+              shown={shown}
               {...flight}
             />
           ))
@@ -277,9 +274,19 @@ function Network({ look, moving }: { look: Look; moving: boolean }) {
 }
 
 /** One overnight flight that the page's clock moves along its route. */
-function NightScene({ flight, look }: { flight: NightFlight; look: Look }) {
+function NightScene({
+  flight,
+  look,
+  shown,
+}: {
+  flight: NightFlight;
+  look: Look;
+  shown: boolean;
+}) {
   const time = useTime();
-  const departure = departureOf(flight, time);
+  // The same trip that progressAt flies: the last one to have left.
+  const departs = flight.departs * 60_000;
+  const departure = Math.floor((time - departs) / DAY) * DAY + departs;
   const sunEvents = useMemo(
     () => ({
       departure: new Date(departure),
@@ -293,19 +300,18 @@ function NightScene({ flight, look }: { flight: NightFlight; look: Look }) {
       to={flight.to}
       color={look.route}
       width={2.4}
-      opacity={1}
+      opacity={shown ? 1 : 0}
       interactive={false}
       hoverEffect={false}
       showAirports
       showLabel
-      labelClassName={labelClass}
-      markerContent={airportDot}
+      {...airportLook(shown)}
       sunEvents={sunEvents}
       animate={{
         progress: progressAt(flight, time),
         icon: <NavLightsPlane />,
         iconSize: 34,
-        iconClassName: "home-plane",
+        iconClassName: planeClass(shown),
       }}
     />
   );
@@ -318,11 +324,13 @@ function Wind({
   route,
   look,
   settled,
+  shown,
   onStatus,
 }: {
   route: WindRoute;
   look: Look;
   settled: boolean;
+  shown: boolean;
   onStatus: (loaded: boolean) => void;
 }) {
   return (
@@ -333,10 +341,10 @@ function Wind({
       field={windCache[route.id]}
       streamlineColor={look.wind}
       streamlineOpacity={0.7}
-      speedOpacity={0.7}
+      speedOpacity={shown ? 0.7 : 0}
       particleCount={700}
       // Trails restart on every camera move, so draw them once it rests.
-      showStreamlines={settled}
+      showStreamlines={settled && shown}
       onLoad={(field) => {
         windCache[route.id] = field;
         onStatus(true);
@@ -392,6 +400,8 @@ function RideScene({
 export type HomeGlobeProps = {
   scene: SceneId;
   explore: boolean;
+  /** The page has scrolled over the globe. */
+  covered: boolean;
   /** The camera has arrived and rests. */
   settled: boolean;
   layers: Layers;
@@ -399,15 +409,12 @@ export type HomeGlobeProps = {
   windRoute: WindRoute;
   /** Changes to fetch the wind again after a failure. */
   windAttempt: number;
-  etopsRoute: EtopsRoute;
-  etopsMinutes: number;
   ride: RideFlight | null;
   rideMode: FlightChaseCameraMode;
   rideLocked: boolean;
   onReady: (map: MapLibreMap) => void;
   onWinds: (route: string, winds: RouteWindComparison) => void;
   onWindStatus: (loaded: boolean) => void;
-  onEtops: (analysis: EtopsRouteAnalysis | null) => void;
   onRideLockedChange: (locked: boolean) => void;
 };
 
@@ -418,27 +425,26 @@ export type HomeGlobeProps = {
 export function HomeGlobe({
   scene,
   explore,
+  covered,
   settled,
   layers,
   nightFlight,
   windRoute,
   windAttempt,
-  etopsRoute,
-  etopsMinutes,
   ride,
   rideMode,
   rideLocked,
   onReady,
   onWinds,
   onWindStatus,
-  onEtops,
   onRideLockedChange,
 }: HomeGlobeProps) {
   const moving = !useReducedMotion();
   const look = LOOK[useDocumentTheme()];
   // The switches belong to the code section and to Explore.
-  const free = !ride && (explore || scene === "code");
-  const only = (id: SceneId) => !ride && !explore && scene === id;
+  const free = !ride && !covered && (explore || scene === "code");
+  const only = (id: SceneId) => !ride && !explore && !covered && scene === id;
+  const wind = free ? WIND_ROUTES[0] : windRoute;
   const windsAloft = useMemo(
     () => ({
       onWindsChange: (winds: RouteWindComparison | null) => {
@@ -451,12 +457,14 @@ export function HomeGlobe({
   return (
     <Map
       className="h-full w-full"
-      styles={mapStyles}
+      styles={BASEMAP_STYLES}
       projection={GLOBE}
       center={[126, 24]}
       zoom={1.5}
       minZoom={-1}
       maxZoom={7}
+      // Past two pixels per point, the extra ones cost more than they show.
+      pixelRatio={Math.min(window.devicePixelRatio || 1, 2)}
       dragPan={false}
       dragRotate={false}
       scrollZoom={false}
@@ -468,102 +476,105 @@ export function HomeGlobe({
       attributionControl={{ compact: true }}
     >
       <GlobeStyle look={look} onReady={onReady} />
-      <Sky
-        look={look}
+      <NightSky
+        look={look.night}
         night={free ? layers.night : true}
         lights={free ? layers.lights : true}
       />
 
-      {/* Siblings share one key space, so every key names its layer. */}
-      {only("wind") || (free && layers.wind) ? (
-        <Wind
-          key={`wind-${only("wind") ? windRoute.id : WIND_ROUTES[0].id}-${windAttempt}`}
-          route={only("wind") ? windRoute : WIND_ROUTES[0]}
-          look={look}
-          settled={settled}
-          onStatus={onWindStatus}
-        />
-      ) : null}
-      {only("wind") ? (
-        <FlightRoute
-          key={`wind-route-${windRoute.id}-${windAttempt}`}
-          from={windRoute.from}
-          to={windRoute.to}
-          color={look.route}
-          width={2.6}
-          opacity={1}
-          interactive={false}
-          hoverEffect={false}
-          showAirports
-          showLabel
-          labelClassName={labelClass}
-          markerContent={airportDot}
-          windsAloft={windsAloft}
-        />
-      ) : null}
+      <Fade on={only("wind") || (free && layers.wind)}>
+        {(shown) => (
+          <Wind
+            key={`${wind.id}-${windAttempt}`}
+            route={wind}
+            look={look}
+            settled={settled}
+            shown={shown}
+            onStatus={onWindStatus}
+          />
+        )}
+      </Fade>
+      <Fade on={only("wind")}>
+        {(shown) => (
+          <FlightRoute
+            key={`${windRoute.id}-${windAttempt}`}
+            from={windRoute.from}
+            to={windRoute.to}
+            color={look.route}
+            width={2.6}
+            opacity={shown ? 1 : 0}
+            interactive={false}
+            hoverEffect={false}
+            showAirports
+            showLabel
+            {...airportLook(shown)}
+            windsAloft={windsAloft}
+          />
+        )}
+      </Fade>
 
-      {only("etops") || (free && layers.etops) ? (
+      {free && layers.etops ? (
         <EtopsLayer
-          key={`etops-${only("etops") ? etopsRoute.id : "free"}`}
-          etopsMinutes={only("etops") ? etopsMinutes : 120}
-          from={only("etops") ? etopsRoute.from : "TPE"}
-          to={only("etops") ? etopsRoute.to : "SFO"}
+          etopsMinutes={120}
+          from="TPE"
+          to="SFO"
           circles="route"
           color={look.etops}
           fillOpacity={0.12}
           routeColor={look.route}
           warningColor={look.warning}
-          showLabels={only("etops")}
-          interactive={only("etops")}
-          onAnalysisChange={only("etops") ? onEtops : undefined}
+          showLabels={false}
+          interactive={false}
         />
       ) : null}
 
-      {only("hero") || only("start") || (free && layers.routes) ? (
-        <Network look={look} moving={moving} />
-      ) : null}
-      {only("night") ? (
-        <NightScene
-          key={`night-${nightFlight.id}`}
-          flight={nightFlight}
-          look={look}
-        />
-      ) : null}
-      {only("ride") ? (
-        <>
-          <FlightRoutes
-            routes={RIDES}
-            color={look.route}
-            width={2}
-            opacity={0.9}
-            interactive={false}
-            hoverEffect={false}
-            showAirports
-            showLabel
-            labelClassName={labelClass}
-            markerContent={airportDot}
+      <Fade on={only("hero") || (free && layers.routes)}>
+        {(shown) => <Network look={look} moving={moving} shown={shown} />}
+      </Fade>
+      <Fade on={only("night")}>
+        {(shown) => (
+          <NightScene
+            key={nightFlight.id}
+            flight={nightFlight}
+            look={look}
+            shown={shown}
           />
-          {moving
-            ? RIDES.map((flight, index) => (
-                <Plane
-                  key={flight.id}
-                  look={look}
-                  from={flight.from}
-                  to={flight.to}
-                  duration={20000 + index * 4000}
-                  size={30}
-                />
-              ))
-            : null}
-        </>
-      ) : null}
-      {only("orbit") ? (
-        <SatelliteOrbits
-          orbits={ORBITS}
-          showLabel
-          animate={moving ? { duration: 16000 } : false}
-        />
-      ) : null}
+        )}
+      </Fade>
+      <Fade on={only("ride")}>
+        {(shown) => (
+          <>
+            <RouteLines
+              routes={RIDES}
+              color={look.route}
+              glow={look.glow}
+              width={2}
+              shown={shown}
+            />
+            {RIDE_AIRPORTS.map((code) => (
+              <FlightAirport
+                key={code}
+                code={code}
+                showLabel
+                {...airportLook(shown)}
+              />
+            ))}
+            {moving
+              ? RIDES.map((flight, index) => (
+                  <Plane
+                    key={flight.id}
+                    look={look}
+                    from={flight.from}
+                    to={flight.to}
+                    duration={20000 + index * 4000}
+                    size={30}
+                    shown={shown}
+                  />
+                ))
+              : null}
+          </>
+        )}
+      </Fade>
       {free && layers.orbit ? (
         <SatelliteOrbit
           inclination={51.6}

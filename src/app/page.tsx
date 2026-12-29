@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { AppFooter } from "@/components/app-footer";
 import { HomeExperience } from "@/components/home/home-experience";
+import { HomeSections } from "@/components/home/home-sections";
 import { JsonLd } from "@/components/seo/json-ld";
 import {
   buildBreadcrumbJsonLd,
@@ -65,7 +66,10 @@ export default function Home() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen">
       <JsonLd id="home-jsonld" data={homeJsonLd} />
-      <HomeExperience footer={<AppFooter />} />
+      <HomeExperience>
+        <HomeSections />
+        <AppFooter />
+      </HomeExperience>
     </main>
   );
 }

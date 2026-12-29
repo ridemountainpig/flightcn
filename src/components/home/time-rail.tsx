@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { clock, DAY, skyColor, useLive, useTime, type LngLat } from "./clock";
 
@@ -40,9 +40,13 @@ export function TimeRail({ getCenter }: { getCenter: () => LngLat }) {
     return () => clearInterval(timer);
   }, []);
 
-  const stops = Array.from({ length: 49 }, (_, i) =>
-    skyColor(at, day + (i / 48) * DAY),
-  );
+  // The clock ticks every frame while it runs; the day's sky does not.
+  const sky = useMemo(() => {
+    const stops = Array.from({ length: 49 }, (_, i) =>
+      skyColor(at, day + (i / 48) * DAY),
+    );
+    return { backgroundImage: `linear-gradient(90deg, ${stops.join(",")})` };
+  }, [at, day]);
 
   return (
     <div className="home-rail">
@@ -58,15 +62,10 @@ export function TimeRail({ getCenter }: { getCenter: () => LngLat }) {
             Drag to change the time
           </span>
         )}
-        <div
-          className="home-rail-sky"
-          style={{
-            backgroundImage: `linear-gradient(90deg, ${stops.join(",")})`,
-          }}
-        />
+        <div className="home-rail-sky" style={sky} />
         <div
           className="home-rail-needle"
-          style={{ left: `${(minutes / 1439) * 100}%` }}
+          style={{ left: `${((time - day) / DAY) * 100}%` }}
         />
         <input
           id="home-time"

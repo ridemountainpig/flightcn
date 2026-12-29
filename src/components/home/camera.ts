@@ -53,6 +53,38 @@ function slerp(a: LngLat, b: LngLat, t: number): LngLat {
   ];
 }
 
+/** Time constant of each of the two smoothing passes, in milliseconds. */
+const FOLLOW = 250;
+
+/** The shot `k` of the way from one to another, turning the short way. */
+function mix(a: Shot, b: Shot, k: number): Shot {
+  const center = slerp(a.center, b.center, k);
+  const za = level(a.zoom, a.center[1]);
+  const zb = level(b.zoom, b.center[1]);
+  const turn = ((b.bearing - a.bearing + 540) % 360) - 180;
+  return {
+    center,
+    zoom: za + (zb - za) * k + Math.log2(Math.cos(center[1] * RAD)),
+    pitch: a.pitch + (b.pitch - a.pitch) * k,
+    bearing: a.bearing + turn * k,
+    shift: [
+      a.shift[0] + (b.shift[0] - a.shift[0]) * k,
+      a.shift[1] + (b.shift[1] - a.shift[1]) * k,
+    ],
+  };
+}
+
+/** How far apart two shots are, in pixels or so. */
+function gap(a: Shot, b: Shot) {
+  return (
+    angleBetween(a.center, b.center) * 400 +
+    Math.abs(level(a.zoom, a.center[1]) - level(b.zoom, b.center[1])) * 400 +
+    Math.abs(a.pitch - b.pitch) * 4 +
+    Math.abs(((b.bearing - a.bearing + 540) % 360) - 180) * 4 +
+    Math.hypot(a.shift[0] - b.shift[0], a.shift[1] - b.shift[1])
+  );
+}
+
 /** Flies the map between shots, and lets a drag spin it in between. */
 export class Camera {
   shot: Shot;
@@ -60,12 +92,16 @@ export class Camera {
   private resume: ReturnType<typeof setTimeout> | undefined;
   /** Idle spin in degrees of longitude per second; 0 holds still. */
   private drift = 0;
+  /** The first smoothing pass of a follow under way. */
+  private lead: Shot | null = null;
+  private base: Shot;
 
   constructor(
     private map: MapLibreMap,
     shot: Shot,
   ) {
     this.shot = shot;
+    this.base = shot;
     this.apply(shot);
   }
 
@@ -90,6 +126,75 @@ export class Camera {
     cancelAnimationFrame(this.frame);
     clearTimeout(this.resume);
     this.frame = 0;
+    this.lead = null;
+  }
+
+  /** Draws fewer pixels on machines that cannot keep up. */
+  private pace(ms: number) {
+    const ratio = this.map.getPixelRatio();
+    if (ms > 24 && ratio > 1) {
+      this.map.setPixelRatio(Math.max(1, ratio * 0.75));
+      // Resizing empties the canvas; fill it before anyone sees that.
+      this.map.redraw();
+    }
+  }
+
+  /**
+   * Heads for a shot and keeps following it. Two low-pass filters in a row
+   * start and stop softly, and a new shot halfway bends the path without
+   * losing speed, so scrolling through sections is one movement.
+   */
+  follow(
+    to: Shot,
+    { drift = 0, onArrive }: { drift?: number; onArrive?: () => void } = {},
+  ) {
+    if (prefersReducedMotion()) return this.go(to, 0, { onArrive });
+    let lead = this.lead ?? this.shot;
+    // Undo the pull-back below, or it would be applied twice.
+    let base = this.lead ? this.base : this.shot;
+    this.stop();
+    this.drift = drift;
+    let target = to;
+    let arrived = false;
+    let last = performance.now();
+    let frames = 0;
+    let spent = 0;
+    const step = (now: number) => {
+      // Judge the pace by a stretch of frames, past the first few.
+      frames += 1;
+      if (frames > 5 && frames <= 35) spent += now - last;
+      if (frames === 35) this.pace(spent / 30);
+      const dt = Math.min(50, Math.max(0, now - last));
+      last = now;
+      const k = 1 - Math.exp(-dt / FOLLOW);
+      if (drift) {
+        const [lng, lat] = target.center;
+        target = {
+          ...target,
+          center: [wrapLng(lng - (drift * dt) / 1000), lat],
+        };
+      }
+      lead = mix(lead, target, k);
+      base = mix(base, lead, k);
+      this.lead = lead;
+      this.base = base;
+      const left = gap(base, target);
+      if (!arrived && left < 12) {
+        arrived = true;
+        onArrive?.();
+      }
+      if (!drift && left < 0.2) {
+        this.apply(target);
+        this.lead = null;
+        this.frame = 0;
+        return;
+      }
+      // Pull back a little while the globe turns fast.
+      const pull = 0.45 * angleBetween(base.center, lead.center);
+      this.apply({ ...base, zoom: base.zoom - pull });
+      this.frame = requestAnimationFrame(step);
+    };
+    this.frame = requestAnimationFrame(step);
   }
 
   /** Reads the camera back after MapLibre's own gestures moved it. */

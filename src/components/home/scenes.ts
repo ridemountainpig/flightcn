@@ -2,17 +2,9 @@ import type { FlightRouteData, WindFieldBounds } from "@/registry/flight";
 import { getSubsolarPoint } from "@/registry/flight-sun";
 
 import { wrapLng, zoomForRadius, type Shot } from "./camera";
-import { clock, DAY, type LngLat } from "./clock";
+import { DAY, type LngLat } from "./clock";
 
-export type SceneId =
-  | "hero"
-  | "code"
-  | "night"
-  | "wind"
-  | "etops"
-  | "ride"
-  | "orbit"
-  | "start";
+export type SceneId = "hero" | "code" | "night" | "wind" | "ride" | "content";
 
 /** Routes on every side of the globe, so there is always one in view. */
 export const NETWORK: readonly FlightRouteData[] = [
@@ -126,40 +118,6 @@ export const WIND_ROUTES: readonly WindRoute[] = [
     center: [-37, 42],
   },
 ];
-
-export type EtopsRoute = {
-  id: string;
-  name: string;
-  from: string;
-  to: string;
-  center: LngLat;
-};
-
-export const ETOPS_ROUTES: readonly EtopsRoute[] = [
-  {
-    id: "syd-scl",
-    name: "Sydney to Santiago",
-    from: "SYD",
-    to: "SCL",
-    center: [-154, -50],
-  },
-  {
-    id: "tpe-sfo",
-    name: "Taipei to San Francisco",
-    from: "TPE",
-    to: "SFO",
-    center: [176, 40],
-  },
-  {
-    id: "jnb-per",
-    name: "Johannesburg to Perth",
-    from: "JNB",
-    to: "PER",
-    center: [73, -36],
-  },
-];
-
-export const ETOPS_LIMITS = [60, 120, 180, 330] as const;
 
 export type RideFlight = {
   id: string;
@@ -301,9 +259,9 @@ const LIT_REGIONS: readonly [number, number][] = [
   [138, 0.8],
 ];
 
-/** Faces dusk or dawn, whichever has more lit cities on its night side. */
+/** Faces the present dusk or dawn, whichever has more lit cities on its night side. */
 function twilightCenter(): LngLat {
-  const sun = getSubsolarPoint(clock.time).longitude;
+  const sun = getSubsolarPoint(Date.now()).longitude;
   const score = (center: number, night: 1 | -1) =>
     LIT_REGIONS.reduce((sum, [lng, weight]) => {
       const fromCenter = wrapLng(lng - center) * night;
@@ -370,12 +328,6 @@ export function shotFor(scene: SceneId, focus: LngLat | null, here: LngLat) {
     }
     case "ride":
       return side([150, 24], 0.46);
-    case "orbit":
-      return side([wrapLng(here[0]), 16], 0.34);
-    case "start": {
-      const radius = Math.max(w * 0.62, h * 0.6);
-      return globeShot([121, 14], radius, [0, h * 0.3 + radius]);
-    }
     default:
       return side(focus ?? here, 0.46);
   }

@@ -4,13 +4,20 @@ import Link from "next/link";
 
 import { CopyButton } from "@/components/ui/copy-button";
 
+import { flightInstallItem, satelliteInstallItem } from "./home-config";
 import { LAYERS, NETWORK, type LayerId, type Layers } from "./scenes";
 
 /** A complete file with the layers that are switched on. */
 function buildSource(layers: Layers) {
   const used = LAYERS.filter((layer) => layers[layer.id]);
   const flight = used.filter((layer) => layer.id !== "orbit");
-  const lines = [`import { Map } from "@/components/ui/map";`];
+  // The satellite component is an item of its own in the registry.
+  const items = [flightInstallItem];
+  if (layers.orbit) items.push(satelliteInstallItem);
+  const lines = [
+    `// npx shadcn@latest add ${items.join(" ")}`,
+    `import { Map } from "@/components/ui/map";`,
+  ];
   if (flight.length > 0) {
     lines.push(
       `import {\n${flight.map((layer) => `  ${layer.tag},\n`).join("")}} from "@/components/ui/flight";`,
@@ -86,7 +93,12 @@ export function CodePanel({
       <div className="home-code-foot">
         <span className="home-copy-code">
           Copy code
-          <CopyButton key={source} text={source} label="Copy code" />
+          <CopyButton
+            key={source}
+            text={source}
+            label="Copy code"
+            failure="Copy failed. The docs have the same example to select."
+          />
         </span>
         <Link href="/docs/flight">All components and props</Link>
       </div>
