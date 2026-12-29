@@ -97,7 +97,7 @@ export function CodePanel({
             key={source}
             text={source}
             label="Copy code"
-            failure="Copy failed. The docs have the same example to select."
+            failure="Copy failed. Try again, or build it from the component docs."
           />
         </span>
         <Link href="/docs/flight">All components and props</Link>

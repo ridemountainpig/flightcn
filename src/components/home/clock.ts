@@ -30,6 +30,8 @@ class Store {
 class Clock extends Store {
   time = Date.now();
   live = true;
+  /** Counts every new hand on the clock, so a delayed move can tell. */
+  moves = 0;
   private frame = 0;
 
   private write(time: number) {
@@ -55,6 +57,7 @@ class Clock extends Store {
 
   set(time: number) {
     this.stop();
+    this.moves++;
     this.live = false;
     this.write(time);
   }
@@ -62,6 +65,7 @@ class Clock extends Store {
   /** Runs the clock to `to`, so the night travels the hours in between. */
   run(to: number, ms: number, { from = this.time, live = false } = {}) {
     this.stop();
+    this.moves++;
     this.live = live;
     if (ms <= 0 || prefersReducedMotion()) return this.write(to);
     const start = performance.now();

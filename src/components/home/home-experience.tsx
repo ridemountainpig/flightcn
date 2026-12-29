@@ -264,6 +264,7 @@ export function HomeExperience({ children }: { children: ReactNode }) {
   const [windRoute, setWindRoute] = useState(WIND_ROUTES[0]);
   const [winds, setWinds] = useState<Record<string, RouteWindComparison>>({});
   const [windFailed, setWindFailed] = useState(false);
+  const [routeLate, setRouteLate] = useState(false);
   const [windAttempt, setWindAttempt] = useState(0);
   const [ride, setRide] = useState<RideFlight | null>(null);
   const [rideMode, setRideMode] = useState<FlightChaseCameraMode>("chase");
@@ -399,9 +400,10 @@ export function HomeExperience({ children }: { children: ReactNode }) {
     clock.run(departure, 1200, {
       from: departure + ((clock.time - departure) % DAY),
     });
+    const { moves } = clock;
     const timer = setTimeout(() => {
       // Someone took the time rail meanwhile; it is theirs.
-      if (clock.live || clock.time !== departure) return;
+      if (clock.moves !== moves) return;
       clock.run(
         departure + nightFlight.minutes * 60_000 * nightFlight.rest,
         7000,
@@ -563,10 +565,11 @@ export function HomeExperience({ children }: { children: ReactNode }) {
 
   const wind = winds[windRoute.id];
   // The route's own forecast reports no failure, so stop waiting for it.
-  const waiting = scene === "wind" && !busy && !wind && !windFailed;
+  const windMissing = windFailed || (routeLate && !wind);
+  const waiting = scene === "wind" && !busy && !wind && !windMissing;
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => setWindFailed(true), 15_000);
+    const timer = setTimeout(() => setRouteLate(true), 15_000);
     return () => clearTimeout(timer);
   }, [waiting, windRoute]);
 
@@ -698,7 +701,8 @@ export function HomeExperience({ children }: { children: ReactNode }) {
                 key={route.id}
                 pressed={route.id === windRoute.id}
                 onClick={() => {
-                  if (windFailed) setWindAttempt(windAttempt + 1);
+                  if (windMissing) setWindAttempt(windAttempt + 1);
+                  setRouteLate(false);
                   setWindFailed(false);
                   setWindRoute(route);
                 }}
@@ -717,10 +721,10 @@ export function HomeExperience({ children }: { children: ReactNode }) {
                 </strong>{" "}
                 in this wind.
               </>
-            ) : windFailed ? null : (
+            ) : windMissing ? null : (
               "Loading the wind forecast…"
             )}
-            {windFailed
+            {windMissing
               ? " The wind forecast didn’t load. Wait a minute, then pick an ocean to try again."
               : null}
           </p>

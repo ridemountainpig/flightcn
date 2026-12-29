@@ -169,6 +169,11 @@ function GlobeStyle({
       });
     };
     apply();
+  }, [map, isLoaded, look]);
+
+  // Once only: a theme change must not take focus from an open Explore.
+  useEffect(() => {
+    if (!map || !isLoaded) return;
     // Start the attribution folded to its (i) button; it still opens.
     map
       .getContainer()
@@ -177,7 +182,7 @@ function GlobeStyle({
     // The stage is decoration for screen readers until Explore opens it.
     map.getCanvas().tabIndex = -1;
     onReady(map);
-  }, [map, isLoaded, look, onReady]);
+  }, [map, isLoaded, onReady]);
   return null;
 }
 
