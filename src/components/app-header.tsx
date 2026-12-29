@@ -11,7 +11,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const appHeaderNavItems = [
   ...defaultSiteNavItems,
-  { label: "Examples", href: "/#showcase" },
+  { label: "Examples", href: "/#code" },
   {
     label: "GitHub",
     href: "https://github.com/ridemountainpig/flightcn",

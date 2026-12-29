@@ -18,7 +18,7 @@ const footerNav: {
       { label: "Recipes", href: "/recipes" },
       { label: "Flight passport", href: "/passport" },
       { label: "Airports", href: "/airports" },
-      { label: "Examples", href: "/#showcase" },
+      { label: "Examples", href: "/#code" },
     ],
   },
   {

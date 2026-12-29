@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { AppFooter } from "@/components/app-footer";
-import { AppHeader } from "@/components/app-header";
 import { HomeExperience } from "@/components/home/home-experience";
 import { JsonLd } from "@/components/seo/json-ld";
 import {
@@ -64,17 +63,9 @@ const homeJsonLd = [
 
 export default function Home() {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="bg-background min-h-screen text-slate-950"
-    >
+    <main id="main-content" tabIndex={-1} className="min-h-screen">
       <JsonLd id="home-jsonld" data={homeJsonLd} />
-      <div className="site-shell">
-        <AppHeader />
-        <HomeExperience />
-        <AppFooter />
-      </div>
+      <HomeExperience footer={<AppFooter />} />
     </main>
   );
 }
