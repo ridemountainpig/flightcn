@@ -199,6 +199,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   const currentStyleRef = useRef<MapStyleOption | null>(null);
   /** A new style was asked for and has not arrived yet. */
   const stylePendingRef = useRef(false);
+  /** Checks shortly whether layers may be added again. */
+  const settleStyleRef = useRef<(() => void) | null>(null);
   const styleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const internalUpdateRef = useRef(false);
   const resolvedTheme = useResolvedTheme(themeProp);
@@ -283,6 +285,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       }, 100);
     };
     const loadHandler = () => setIsLoaded(true);
+    stylePendingRef.current = false;
+    settleStyleRef.current = styleDataHandler;
 
     // Viewport change handler - skip if triggered by internal update
     const handleMove = () => {
@@ -297,6 +301,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
 
     return () => {
       clearStyleTimeout();
+      settleStyleRef.current = null;
       map.off("load", loadHandler);
       map.off("styledata", styleDataHandler);
       map.off("move", handleMove);
@@ -349,14 +354,37 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     currentStyleRef.current = newStyle;
     setIsStyleLoaded(false);
 
+    // A style that never loaded, or failed to, is replaced outright: there is
+    // nothing to compare with, and waiting for it could take forever.
+    if (!mapInstance.getStyle()) {
+      stylePendingRef.current = false;
+      mapInstance.setStyle(newStyle, { diff: false });
+      return;
+    }
+
+    const settle = () => {
+      mapInstance.off("error", errorHandler);
+      if (currentStyleRef.current !== newStyle) return;
+      stylePendingRef.current = false;
+      settleStyleRef.current?.();
+    };
+    const errorHandler = (event: MapLibreGL.ErrorEvent) => {
+      // MapLibre only logs errors that nobody listens for.
+      console.error(event.error);
+      // Tile and source errors come through the style; a failed request for
+      // the new style does not. The old one is still there, so keep using it.
+      if ("style" in event) return;
+      settle();
+      if (currentStyleRef.current === newStyle) currentStyleRef.current = null;
+    };
+
     stylePendingRef.current = true;
+    mapInstance.on("error", errorHandler);
     mapInstance.setStyle(newStyle, {
       diff: true,
       // Called when the new style has arrived and is about to be applied.
       transformStyle: (_previous, next) => {
-        if (currentStyleRef.current === newStyle) {
-          stylePendingRef.current = false;
-        }
+        settle();
         return next;
       },
     });

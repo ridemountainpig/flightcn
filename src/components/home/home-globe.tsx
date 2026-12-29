@@ -449,7 +449,6 @@ export function HomeGlobe({
   // The switches belong to the code section and to Explore.
   const free = !ride && !covered && (explore || scene === "code");
   const only = (id: SceneId) => !ride && !explore && !covered && scene === id;
-  const wind = free ? WIND_ROUTES[0] : windRoute;
   const windsAloft = useMemo(
     () => ({
       onWindsChange: (winds: RouteWindComparison | null) => {
@@ -487,11 +486,23 @@ export function HomeGlobe({
         lights={free ? layers.lights : true}
       />
 
-      <Fade on={only("wind") || (free && layers.wind)}>
+      {/* Two layers, so leaving one ocean never fetches the other's wind. */}
+      <Fade on={only("wind")}>
         {(shown) => (
           <Wind
-            key={`${wind.id}-${windAttempt}`}
-            route={wind}
+            key={`${windRoute.id}-${windAttempt}`}
+            route={windRoute}
+            look={look}
+            settled={settled}
+            shown={shown}
+            onStatus={onWindStatus}
+          />
+        )}
+      </Fade>
+      <Fade on={free && layers.wind}>
+        {(shown) => (
+          <Wind
+            route={WIND_ROUTES[0]}
             look={look}
             settled={settled}
             shown={shown}
