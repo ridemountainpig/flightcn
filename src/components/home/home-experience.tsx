@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Pause, Play } from "lucide-react";
+import { ArrowRight, Pause, Play } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { Mona_Sans } from "next/font/google";
 import {
@@ -30,6 +30,7 @@ import {
   type LngLat,
 } from "./clock";
 import { CodePanel } from "./code-panel";
+import { HomeUses, PLANE } from "./home-uses";
 import {
   DEFAULT_LAYERS,
   departureOf,
@@ -627,31 +628,21 @@ export function HomeExperience({ children }: { children: ReactNode }) {
                 onClick={enterExplore}
               >
                 Explore the globe
+                <span className="home-badge" aria-hidden="true">
+                  <svg viewBox="-10 -10 20 20">
+                    <path d={PLANE} />
+                  </svg>
+                </span>
               </button>
               <Link
                 href="/docs/install/flight"
                 className="home-button home-quiet pressable"
               >
                 Get started
+                <ArrowRight aria-hidden="true" />
               </Link>
             </div>
-            <nav className="home-uses" aria-labelledby="home-uses">
-              <h2 id="home-uses">See what you can build</h2>
-              <div>
-                <a className="home-chip" href="#ride">
-                  Flight tracker
-                </a>
-                <a className="home-chip" href="#night">
-                  Red-eye map
-                </a>
-                <a className="home-chip" href="#wind">
-                  Jet stream map
-                </a>
-                <a className="home-chip" href="#showcase">
-                  All examples
-                </a>
-              </div>
-            </nav>
+            <HomeUses />
           </div>
         </section>
 

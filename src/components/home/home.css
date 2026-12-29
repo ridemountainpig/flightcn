@@ -10,6 +10,10 @@
   --line: rgb(14 20 32 / 0.14);
   --glass: rgb(255 255 255 / 0.78);
   --glass-hover: #fff;
+  /* Light falls from above: a lit top edge and a short, soft shadow. */
+  --lift:
+    inset 0 0 0 1px var(--line), inset 0 1px 0 1px rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(14 20 32 / 0.06), 0 4px 12px -4px rgb(14 20 32 / 0.12);
   --gutter: max(clamp(20px, 4.6vw, 72px), env(safe-area-inset-left, 0px));
   --rail: calc(76px + env(safe-area-inset-bottom, 0px));
   color: var(--ink);
@@ -18,6 +22,9 @@
   --line: rgb(190 212 240 / 0.2);
   --glass: rgb(10 14 23 / 0.72);
   --glass-hover: rgb(36 46 66 / 0.85);
+  --lift:
+    inset 0 0 0 1px var(--line), inset 0 1px 0 rgb(214 230 255 / 0.12),
+    0 4px 14px -4px rgb(0 0 0 / 0.6);
 }
 html:has(.home) {
   scroll-behavior: smooth;
@@ -215,7 +222,7 @@ html.home-busy :is(.home-main, .home-header) {
 }
 #hero .home-copy {
   justify-content: flex-end;
-  width: min(100%, 660px);
+  width: min(100%, 660px, 56vw);
   padding-bottom: calc(var(--rail) + 5svh);
 }
 .home-copy > :is(h1, h2) {
@@ -278,20 +285,53 @@ html.home-busy :is(.home-main, .home-header) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: 0 22px;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 24px;
   border-radius: 999px;
   background: var(--ink);
   color: var(--ground);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 1px 2px rgb(14 20 32 / 0.2),
+    0 10px 24px -10px rgb(14 20 32 / 0.5);
   font-size: 16px;
   font-weight: 600;
   white-space: nowrap;
+}
+.home-button:has(.home-badge) {
+  padding-right: 8px;
+}
+.home-button > svg {
+  width: 17px;
+  height: 17px;
+  margin-right: -4px;
+  color: inherit;
+  opacity: 0.6;
+  transition: transform 220ms var(--ease-out);
+}
+/* The route's orange, with a plane that leaves and comes round again. */
+.home-badge {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffad42;
+  color: #0e1420;
+  overflow: hidden;
+}
+.home-badge svg {
+  width: 20px;
+  height: 20px;
+  rotate: -45deg;
+  fill: currentColor;
 }
 .home-quiet,
 .home-chip {
   background: var(--glass);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: var(--lift);
 }
 .home-chip {
   display: inline-flex;
@@ -323,8 +363,31 @@ html.home-busy :is(.home-main, .home-header) {
   .home-button:not(.home-quiet):hover {
     background: var(--color-slate-800);
   }
+  .home-button:hover > svg {
+    transform: translateX(3px);
+  }
+  .home-button:hover .home-badge path {
+    animation: home-depart 520ms var(--ease-in-out);
+  }
+  .home-use:hover {
+    box-shadow:
+      var(--lift),
+      0 12px 24px -12px rgb(14 20 32 / 0.35);
+    --along: 80%;
+  }
+  .home-use:hover .use-wind {
+    stroke-dashoffset: -44;
+  }
   :is(.home-more, .home-code-foot a):hover {
     text-decoration-color: currentColor;
+  }
+}
+@keyframes home-depart {
+  45% {
+    transform: translateX(22px);
+  }
+  46% {
+    transform: translateX(-22px);
   }
 }
 .home-choices {
@@ -358,11 +421,117 @@ html.home-busy :is(.home-main, .home-header) {
   font-weight: 500;
   color: var(--color-slate-700);
 }
+.home-uses {
+  width: 100%;
+}
 .home-uses div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.home-use {
+  --along: 56%;
+  --sea: #cfdbe8;
+  --land: #fbfcfd;
+  --route: #d9730d;
+  display: block;
+  padding: 5px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--glass-hover) 94%, transparent);
+  box-shadow: var(--lift);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dark .home-use {
+  background: rgb(14 20 32 / 0.92);
+  --sea: #14213a;
+  --land: #2b3a58;
+  --route: #ffad42;
+}
+.home-use svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 160 / 92;
+  border-radius: 11px;
+  background: var(--sea);
+  fill: none;
+  stroke-linecap: round;
+}
+.home-use span {
+  display: block;
+  padding: 8px 7px 6px;
+  line-height: 1.3;
+}
+.use-land {
+  fill: var(--land);
+}
+.use-grid {
+  stroke: var(--ink);
+  stroke-opacity: 0.07;
+}
+.use-route {
+  stroke: var(--route);
+  stroke-width: 2.5;
+}
+.use-stop {
+  fill: var(--route);
+  stroke: #fff;
+  stroke-width: 2;
+}
+.use-plane {
+  offset-distance: var(--along);
+  offset-rotate: auto;
+  fill: var(--ink);
+  stroke: var(--sea);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  transition: offset-distance 900ms var(--ease-in-out);
+}
+/* Night is night in either theme. */
+[data-use="night"] {
+  --route: #ffad42;
+}
+[data-use="night"] .use-plane {
+  fill: #fff;
+  stroke: #223665;
+}
+.use-lights {
+  stroke: #ffd27a;
+  stroke-width: 2.4;
+}
+.use-jet {
+  stroke: #5b8fc4;
+  stroke-opacity: 0.38;
+  stroke-width: 30;
+}
+.use-wind {
+  stroke: var(--ink);
+  stroke-opacity: 0.42;
+  stroke-width: 1.4;
+  stroke-dasharray: 26 8 6 4;
+  transition: stroke-dashoffset 900ms var(--ease-out);
+}
+.use-tiles {
+  fill: var(--land);
+}
+.home-use[data-use="all"] .use-route {
+  stroke-width: 1.6;
+}
+.use-marks {
+  fill: var(--route);
+}
+.use-globe {
+  fill: #5b8fc4;
+}
+.use-range {
+  stroke: #5b8fc4;
+  stroke-width: 1.4;
+}
+.use-mark {
+  fill: var(--ink);
 }
 
 /* ---- Code panel ---- */
@@ -687,6 +856,15 @@ html.home-busy :is(.home-main, .home-header) {
   .home-chip {
     padding-inline: 13px;
   }
+  /* Both buttons share a row, down to the narrowest phones in use. */
+  .home-actions {
+    gap: 8px;
+  }
+  .home-actions .home-button {
+    gap: 8px;
+    padding-left: 16px;
+    font-size: 15px;
+  }
   /* One row that scrolls sideways, so the globe keeps its room. */
   .home-copy > .home-choices {
     flex-wrap: nowrap;
@@ -699,6 +877,16 @@ html.home-busy :is(.home-main, .home-header) {
   }
   .home-choices .home-chip {
     flex: none;
+  }
+  .home-uses div {
+    grid-template-columns: repeat(4, 138px);
+    width: calc(100% + var(--gutter) * 2);
+    margin-inline: calc(var(--gutter) * -1);
+    /* Room for the shadows, which a scroller would clip. */
+    margin-block: 6px -14px;
+    padding: 4px var(--gutter) 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .home-more {
     margin-top: 6px;
@@ -759,6 +947,12 @@ html.home-busy :is(.home-main, .home-header) {
   .home-code-lines button {
     min-height: 34px;
   }
+  .home-use svg {
+    aspect-ratio: 160 / 72;
+  }
+  #hero .home-copy {
+    padding-bottom: 32px;
+  }
   .home-copy {
     padding-top: 76px;
   }
@@ -775,8 +969,20 @@ html.home-busy :is(.home-main, .home-header) {
   .home :is(*, ::before, ::after) {
     transition-duration: 0.01ms !important;
   }
+  .home-badge path,
   .home-rail,
   .home-stage :is(.home-airport, .home-airport-label, .home-plane) {
     animation: none;
+  }
+}
+@media (max-width: 389px) {
+  .home-actions .home-button {
+    padding-left: 14px;
+  }
+  .home-actions .home-quiet {
+    padding-right: 14px;
+  }
+  .home-actions .home-quiet > svg {
+    display: none;
   }
 }
