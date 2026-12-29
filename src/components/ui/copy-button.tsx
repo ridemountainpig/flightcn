@@ -7,10 +7,13 @@ import { cn } from "@/lib/utils";
 export function CopyButton({
   text,
   label = "Copy code",
+  failure = "Copy failed. Select the text to copy manually.",
   className,
 }: {
   text: string;
   label?: string;
+  /** Shown when the browser refuses, for places that do not show the text. */
+  failure?: string;
   className?: string;
 }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
@@ -61,7 +64,7 @@ export function CopyButton({
         {status === "copied"
           ? "Copied to clipboard"
           : status === "error"
-            ? "Copy failed. Select the text to copy manually."
+            ? failure
             : ""}
       </span>
     </span>

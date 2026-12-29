@@ -34,6 +34,7 @@ import {
 } from "@/components/product-switcher";
 import { useResponsiveZoom } from "@/lib/map-responsive-zoom";
 import { ChapterKicker } from "@/components/chapter-kicker";
+import { WhenNear } from "@/components/home/when-near";
 
 const CUSTOM_SATELLITE_SVG_PATHS = {
   asteroid: "/showcase/asteroid.svg",
@@ -341,18 +342,20 @@ function ExamplePreview({
 
   return (
     <div className="relative h-80 min-w-0 overflow-hidden rounded-xl bg-slate-100 sm:h-104 xl:h-full">
-      <Map
-        className="h-full w-full"
-        viewport={{
-          center: selectedExample.center,
-          zoom,
-        }}
-        onViewportChange={() => {}}
-        styles={mapStyles}
-        projection={selectedExample.projection}
-      >
-        {renderExample(selectedExample.id, !paused && !reducedMotion)}
-      </Map>
+      <WhenNear className="h-full w-full">
+        <Map
+          className="h-full w-full"
+          viewport={{
+            center: selectedExample.center,
+            zoom,
+          }}
+          onViewportChange={() => {}}
+          styles={mapStyles}
+          projection={selectedExample.projection}
+        >
+          {renderExample(selectedExample.id, !paused && !reducedMotion)}
+        </Map>
+      </WhenNear>
       {hasAnimation ? (
         <button
           type="button"

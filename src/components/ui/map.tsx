@@ -179,6 +179,12 @@ function getViewport(map: MapLibreGL.Map): MapViewport {
   };
 }
 
+/** One `setStyle` call whose style has not arrived or failed yet. */
+type StyleRequest = {
+  style: MapStyleOption;
+  settle: (failed: boolean) => void;
+};
+
 const Map = forwardRef<MapRef, MapProps>(function Map(
   {
     children,
@@ -197,6 +203,14 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   const [isLoaded, setIsLoaded] = useState(false);
   const [isStyleLoaded, setIsStyleLoaded] = useState(false);
   const currentStyleRef = useRef<MapStyleOption | null>(null);
+  /** The style that was asked for last, until it arrives or fails. */
+  const pendingStyleRef = useRef<StyleRequest | null>(null);
+  /** The same request, kept after it has settled. */
+  const latestStyleRef = useRef<StyleRequest | null>(null);
+  /** Every style still on its way: MapLibre does not cancel replaced ones. */
+  const styleRequestsRef = useRef<StyleRequest[]>([]);
+  /** Checks shortly whether layers may be added again. */
+  const settleStyleRef = useRef<(() => void) | null>(null);
   const styleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const internalUpdateRef = useRef(false);
   const resolvedTheme = useResolvedTheme(themeProp);
@@ -271,6 +285,9 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       // This is a workaround to avoid race conditions with the style loading
       // else we have to force update every layer on setStyle change
       styleTimeoutRef.current = setTimeout(() => {
+        // Layers cleaned up during a theme change also fire this event, while
+        // the new style is still on its way. It fires again once that is in.
+        if (pendingStyleRef.current || !map.getStyle()) return;
         setIsStyleLoaded(true);
         if (projection) {
           map.setProjection(projection);
@@ -278,6 +295,9 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       }, 100);
     };
     const loadHandler = () => setIsLoaded(true);
+    pendingStyleRef.current = null;
+    styleRequestsRef.current = [];
+    settleStyleRef.current = styleDataHandler;
 
     // Viewport change handler - skip if triggered by internal update
     const handleMove = () => {
@@ -292,6 +312,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
 
     return () => {
       clearStyleTimeout();
+      settleStyleRef.current = null;
       map.off("load", loadHandler);
       map.off("styledata", styleDataHandler);
       map.off("move", handleMove);
@@ -331,6 +352,20 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     internalUpdateRef.current = false;
   }, [mapInstance, isControlled, viewport]);
 
+  // Listens only while styles are on their way.
+  const handleStyleError = useCallback((event: MapLibreGL.ErrorEvent) => {
+    // MapLibre only logs errors that nobody listens for.
+    console.error(event.error);
+    // Tile and source errors come through the style; a failed request for a
+    // new style does not.
+    if ("style" in event) return;
+    const requests = styleRequestsRef.current;
+    const { url } = event.error as Error & { url?: string };
+    // `transformRequest` can change the address; then assume the oldest.
+    const failed = requests.find(({ style }) => style === url) ?? requests[0];
+    failed?.settle(true);
+  }, []);
+
   // Handle style change
   useEffect(() => {
     if (!mapInstance || !resolvedTheme) return;
@@ -344,8 +379,57 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     currentStyleRef.current = newStyle;
     setIsStyleLoaded(false);
 
-    mapInstance.setStyle(newStyle, { diff: true });
-  }, [mapInstance, resolvedTheme, mapStyles, clearStyleTimeout]);
+    // A style that never loaded, or failed to, is replaced outright: there is
+    // nothing to compare with, and waiting for it could take forever.
+    if (!mapInstance.getStyle()) {
+      pendingStyleRef.current = null;
+      latestStyleRef.current = null;
+      mapInstance.setStyle(newStyle, { diff: false });
+      return;
+    }
+
+    const requests = styleRequestsRef.current;
+    // Back to a style that is still on its way: wait for that one. It also
+    // means that an error's URL names one request only.
+    const underway = requests.find(({ style }) => style === newStyle);
+    if (underway) {
+      pendingStyleRef.current = underway;
+      latestStyleRef.current = underway;
+      return;
+    }
+    const request: StyleRequest = {
+      style: newStyle,
+      settle: (failed) => {
+        const index = requests.indexOf(request);
+        if (index !== -1) requests.splice(index, 1);
+        if (!requests.length) mapInstance.off("error", handleStyleError);
+        if (pendingStyleRef.current !== request) return;
+        pendingStyleRef.current = null;
+        // The old style is still there: use it, and allow another try.
+        if (failed) currentStyleRef.current = null;
+        settleStyleRef.current?.();
+      },
+    };
+    if (!requests.length) mapInstance.on("error", handleStyleError);
+    requests.push(request);
+    pendingStyleRef.current = request;
+    latestStyleRef.current = request;
+    mapInstance.setStyle(newStyle, {
+      diff: true,
+      // Called when the new style has arrived and is about to be applied.
+      transformStyle: (previous, next) => {
+        request.settle(false);
+        // A newer choice stands, even if this one took longer to arrive.
+        return latestStyleRef.current === request ? next : (previous ?? next);
+      },
+    });
+  }, [
+    mapInstance,
+    resolvedTheme,
+    mapStyles,
+    clearStyleTimeout,
+    handleStyleError,
+  ]);
 
   // Keep projection in sync with prop changes after the map is created.
   useEffect(() => {

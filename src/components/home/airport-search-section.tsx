@@ -14,6 +14,7 @@ import { FlightAirport } from "@/registry/flight";
 import { searchAirports } from "@/lib/flight-airports-search";
 import { useResponsiveZoom } from "@/lib/map-responsive-zoom";
 import { ChapterKicker } from "@/components/chapter-kicker";
+import { WhenNear } from "@/components/home/when-near";
 
 export function AirportSearchSection() {
   const [query, setQuery] = useState("");
@@ -69,39 +70,41 @@ export function AirportSearchSection() {
       </div>
 
       <div className="relative mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-[0_1px_2px_rgb(14_20_32/0.04),0_24px_48px_-24px_rgb(14_20_32/0.18)] lg:h-136">
-        <Map
-          className="h-72 w-full sm:h-96 lg:h-full"
-          viewport={{
-            center: selectedAirport
-              ? [selectedAirport.longitude, selectedAirport.latitude]
-              : [15, 18],
-            zoom: mapZoom,
-          }}
-          onViewportChange={() => {}}
-          styles={mapStyles}
-          projection={{ type: "globe" }}
-        >
-          {results.map((airport) => {
-            const isActive = airport.code === selectedAirport?.code;
+        <WhenNear className="h-72 w-full sm:h-96 lg:h-full">
+          <Map
+            className="h-full w-full"
+            viewport={{
+              center: selectedAirport
+                ? [selectedAirport.longitude, selectedAirport.latitude]
+                : [15, 18],
+              zoom: mapZoom,
+            }}
+            onViewportChange={() => {}}
+            styles={mapStyles}
+            projection={{ type: "globe" }}
+          >
+            {results.map((airport) => {
+              const isActive = airport.code === selectedAirport?.code;
 
-            return (
-              <FlightAirport
-                key={airport.code}
-                code={airport.code}
-                showLabel={isActive}
-                markerContent={
-                  <div
-                    className={`rounded-full border-2 border-white shadow-lg ${
-                      isActive
-                        ? "h-4 w-4 bg-orange-600"
-                        : "h-3 w-3 bg-slate-500"
-                    }`}
-                  />
-                }
-              />
-            );
-          })}
-        </Map>
+              return (
+                <FlightAirport
+                  key={airport.code}
+                  code={airport.code}
+                  showLabel={isActive}
+                  markerContent={
+                    <div
+                      className={`rounded-full border-2 border-white shadow-lg ${
+                        isActive
+                          ? "h-4 w-4 bg-orange-600"
+                          : "h-3 w-3 bg-slate-500"
+                      }`}
+                    />
+                  }
+                />
+              );
+            })}
+          </Map>
+        </WhenNear>
 
         {/* A floating directory, like a map app's side sheet. */}
         <div className="flex flex-col border-t border-slate-200 bg-white lg:absolute lg:top-3 lg:bottom-3 lg:left-3 lg:w-80 lg:rounded-xl lg:border lg:shadow-[0_12px_32px_-12px_rgb(14_20_32/0.3)]">
