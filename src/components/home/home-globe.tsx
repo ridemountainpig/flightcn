@@ -336,7 +336,7 @@ function Wind({
   look: Look;
   settled: boolean;
   shown: boolean;
-  onStatus: (loaded: boolean) => void;
+  onStatus?: (loaded: boolean) => void;
 }) {
   return (
     <JetStreamLayer
@@ -352,9 +352,9 @@ function Wind({
       showStreamlines={settled && shown}
       onLoad={(field) => {
         windCache[route.id] = field;
-        onStatus(true);
+        onStatus?.(true);
       }}
-      onError={() => onStatus(false)}
+      onError={() => onStatus?.(false)}
     />
   );
 }
@@ -495,7 +495,8 @@ export function HomeGlobe({
             look={look}
             settled={settled}
             shown={shown}
-            onStatus={onWindStatus}
+            // A layer on its way out no longer speaks for the page.
+            onStatus={only("wind") ? onWindStatus : undefined}
           />
         )}
       </Fade>
@@ -506,7 +507,7 @@ export function HomeGlobe({
             look={look}
             settled={settled}
             shown={shown}
-            onStatus={onWindStatus}
+            onStatus={free && layers.wind ? onWindStatus : undefined}
           />
         )}
       </Fade>
